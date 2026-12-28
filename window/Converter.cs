@@ -47,7 +47,7 @@ namespace Sraka
                         string line = (await says).Trim(), error = (await complains).Trim();
                         if (line.StartsWith("{")) return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(line);
                         if (stop.IsCancellationRequested) return null;
-                        return new Dictionary<string, object> { { "ok", false }, { "why", "other" }, { "text", error.Length > 0 ? error.Split('\n').Last().Trim() : "Koda " + p.ExitCode } };
+                        return new Dictionary<string, object> { { "ok", false }, { "why", "other" }, { "text", error.Length > 0 ? error.Split('\n').Last().Trim() : "Exit code " + p.ExitCode } };
                     }
                 }
             }

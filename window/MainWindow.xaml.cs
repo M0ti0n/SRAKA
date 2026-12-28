@@ -18,7 +18,7 @@ namespace Sraka
     {
         readonly ObservableCollection<Drawing> drawings = new ObservableCollection<Drawing>();
         readonly Dictionary<string, Drawing> byPath = new Dictionary<string, Drawing>(StringComparer.OrdinalIgnoreCase);
-        static readonly string Memory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SRAKA", "ciljna-mapa.txt");
+        static readonly string Memory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SRAKA", "destination.txt");
 
         CancellationTokenSource running;             // while it converts
         CancellationTokenSource search = new CancellationTokenSource();      // for the drawings in folders
@@ -71,7 +71,7 @@ namespace Sraka
                 if (s.Length > 2 && (s[1] == ':' && s[2] == '\\' || s.StartsWith("\\\\")) && s.IndexOfAny(Path.GetInvalidPathChars()) < 0 && s.IndexOfAny(new[] { '*', '?' }) < 0) return Path.GetFullPath(s);
             }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { }
-            Say("Vpiši celo pot do ciljne mape, na primer D:\\DXF, ali jo izberi.");
+            Say("Enter the full path of the destination folder, for example D:\\DXF, or browse for it.");
             targetFrame.BorderBrush = Paint("#A3231B");
             target.Focus();
             return null;
@@ -79,7 +79,7 @@ namespace Sraka
 
         void OnChoose(object sender, RoutedEventArgs e)
         {
-            string s = Folders.Choose(this, "Kam naj shranim DXF?", target.Text.Trim());
+            string s = Folders.Choose(this, "Where should the DXF files go?", target.Text.Trim());
             if (s == null) return;
             target.Text = s;
             Remember();
@@ -90,7 +90,7 @@ namespace Sraka
         {
             string s = Target();
             if (s == null) return;
-            if (!Directory.Exists(s)) { Say("Te mape še ni: " + s); return; }
+            if (!Directory.Exists(s)) { Say("This folder does not exist yet: " + s); return; }
             Process.Start("explorer.exe", "\"" + s + "\"");
         }
 
@@ -116,13 +116,13 @@ namespace Sraka
 
         void OnAddFiles(object sender, RoutedEventArgs e)
         {
-            var d = new Microsoft.Win32.OpenFileDialog { Title = "Dodaj risbe", Filter = "Risbe DWG (*.dwg)|*.dwg", Multiselect = true };
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Add drawings", Filter = "DWG drawings (*.dwg)|*.dwg", Multiselect = true };
             if (d.ShowDialog(this) == true) Add(d.FileNames);
         }
 
         void OnAddFolder(object sender, RoutedEventArgs e)
         {
-            string s = Folders.Choose(this, "Dodaj vse risbe iz mape", null);
+            string s = Folders.Choose(this, "Add all drawings from a folder", null);
             if (s != null) Add(new[] { s });
         }
 
@@ -154,7 +154,7 @@ namespace Sraka
             }
             searching--;
             if (stop.IsCancellationRequested) { Refresh(); return; }
-            Say(other > 0 ? "Na seznam gredo samo risbe DWG. Izpuščenih: " + other : found == 0 && folders ? "V tej mapi ni risb DWG." : null);
+            Say(other > 0 ? "Only DWG drawings go on the list. Left out: " + other : found == 0 && folders ? "There are no DWG drawings in this folder." : null);
         }
 
         static string Whole(string path)
@@ -204,7 +204,7 @@ namespace Sraka
             if (running != null) return;
             string folder = Target();
             if (folder == null) return;
-            if (!Converter.Complete) { Say("Ob SRAKI manjka mapa »program«. Najprej razpakiraj cel ZIP, potem zaženi SRAKO iz razpakirane mape."); return; }
+            if (!Converter.Complete) { Say("The folder \"program\" is missing beside SRAKA. Unpack the whole ZIP first, then start SRAKA from the unpacked folder."); return; }
             Remember();
             running = new CancellationTokenSource();
             done = 0;
@@ -220,7 +220,7 @@ namespace Sraka
                     Refresh();
                     IDictionary<string, object> r = null;
                     try { r = await Converter.Convert(d.Path, folder, running.Token); }
-                    catch (Exception x) { problem = "Pretvornika ne morem zagnati: " + x.Message; }
+                    catch (Exception x) { problem = "The converter cannot be started: " + x.Message; }
                     if (r == null) { d.Set(State.Waiting); break; }      // stopped: it waits again
                     d.Set(r);
                     done++;
@@ -263,21 +263,15 @@ namespace Sraka
             int all = done + waiting + 1;
             if (busy) bar.Value = (done + 0.5) / all;
 
-            string said = busy ? "Pretvarjam " + (done + 1) + " od " + all
+            string said = busy ? "Converting " + (done + 1) + " of " + all
                 : note != null ? note
-                : !any ? (searching > 0 ? "Iščem risbe …" : "Na seznamu še ni risb")
-                : waiting > 0 ? "Na seznamu: " + Count(drawings.Count) + (waiting < drawings.Count ? "  ·  čaka: " + waiting : "") + (searching > 0 ? "  ·  iščem naprej …" : "")
-                : "Pretvorjeno: " + good + (look > 0 ? "  ·  za preveriti: " + look : "") + (bad > 0 ? "  ·  ni uspelo: " + bad : "");
+                : !any ? (searching > 0 ? "Looking for drawings…" : "No drawings on the list yet")
+                : waiting > 0 ? drawings.Count + (drawings.Count == 1 ? " drawing" : " drawings") + " on the list" + (waiting < drawings.Count ? "  ·  waiting: " + waiting : "") + (searching > 0 ? "  ·  still looking…" : "")
+                : "Converted: " + good + (look > 0 ? "  ·  to check: " + look : "") + (bad > 0 ? "  ·  failed: " + bad : "");
             if (status.Text == said) return;
             status.Text = said;
             var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(status);
             if (peer != null) peer.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
-        }
-
-        static string Count(int n)
-        {
-            int k = n % 100;
-            return n + (k == 1 ? " risba" : k == 2 ? " risbi" : k == 3 || k == 4 ? " risbe" : " risb");
         }
 
         /// <summary>The heads of the columns stay above their columns also when the list has a scroll bar.</summary>
@@ -301,7 +295,7 @@ namespace Sraka
             var dpi = VisualTreeHelper.GetDpi(this);
             root.Margin = big ? new Thickness((GetSystemMetrics(32) + GetSystemMetrics(92)) / dpi.DpiScaleX, (GetSystemMetrics(33) + GetSystemMetrics(92)) / dpi.DpiScaleY, (GetSystemMetrics(32) + GetSystemMetrics(92)) / dpi.DpiScaleX, (GetSystemMetrics(33) + GetSystemMetrics(92)) / dpi.DpiScaleY) : new Thickness(0);
             maximizeSign.Data = Geometry.Parse(big ? "M1.5,3.5 L8.5,3.5 L8.5,10.5 L1.5,10.5 Z M3.5,3.5 L3.5,1.5 L10.5,1.5 L10.5,8.5 L8.5,8.5" : "M1.5,1.5 L10.5,1.5 L10.5,10.5 L1.5,10.5 Z");
-            System.Windows.Automation.AutomationProperties.SetName(maximize, big ? "Obnovi" : "Povečaj");
+            System.Windows.Automation.AutomationProperties.SetName(maximize, big ? "Restore" : "Maximize");
         }
     }
 }

@@ -4,7 +4,9 @@
 
 For every drawing, in the folder that was named:
     <name>.dxf       the sheet as it looks on paper [mm on paper], several sheets side by side
-    <name>_1-1.dxf   every Inventor view in real size [mm], side by side, with its name on the layer VIEW_NAME
+    <name>_1-1.dxf   from Inventor: every view in real size [mm], side by side, with its name on the layer VIEW_NAME
+                     from any other program: the model in real size
+A drawing that is only in the model, without a sheet, gives one file, <name>.dxf, in real size.
 Both hold only lines, arcs, circles, ellipses, splines, texts and hatches in the model: no blocks, windows or Inventor objects.
 The DWG is only read. It is opened with cadcraft-cli (CADCraft, MIT / Apache-2.0).
 
@@ -287,6 +289,15 @@ def scale(v):
     return v.dxf.height / v.dxf.view_height if v.dxf.view_height else 0
 
 
+def tidy(doc):
+    """A drawing that is not from Inventor: a block on a frozen layer is not seen, whatever the layers in it are."""
+    frozen = {l.dxf.name.lower() for l in doc.layers if l.is_frozen()}
+    for block in doc.blocks if frozen else ():
+        for e in list(block.query("INSERT")):
+            if e.dxf.get("layer", "0").lower() in frozen:
+                block.delete_entity(e)
+
+
 def flat(e, lost, layer=None, color=None, depth=0):
     """The entity itself, or what a block holds, down to the last one. Layer 0 and color BYBLOCK come from the block."""
     kind = e.dxftype()
@@ -300,6 +311,9 @@ def flat(e, lost, layer=None, color=None, depth=0):
     col = color if color is not None and e.dxf.get("color", 256) == 0 else e.dxf.get("color", 256)
     if kind in ("INSERT", "DIMENSION", "ARC_DIMENSION", "LEADER", "MULTILEADER"):
         try:
+            if kind == "INSERT" and (b := e.block()) is not None and b.block.is_xref and not len(b):
+                lost["XREF"] += 1   # it lies in another file
+                return
             if kind == "INSERT" and e.mcount > 1:
                 for x in e.multi_insert():
                     yield from flat(x, lost, layer, color, depth + 1)
@@ -394,7 +408,7 @@ def sheet(doc, lay, own, lost, aside):
 
 
 # ---------------------------------------------------------------- the plain DXF
-def write(doc, ents, dst, lost, key):
+def write(doc, ents, dst, lost, key, helpers):
     new = ezdxf.new("R2010", setup=False)
     new.units = ezdxf.units.MM
     new.header["$MEASUREMENT"] = 1
@@ -404,8 +418,10 @@ def write(doc, ents, dst, lost, key):
     imp.import_tables(("linetypes", "layers", "styles"))
     for n in [l.dxf.name for l in new.layers if l.dxf.name.startswith("*")]:   # a name that other programs refuse
         new.layers.remove(n)
-    for l in new.layers:   # layers that are off or frozen in Inventor's file only hide its helpers
-        l.on(), l.thaw(), l.unlock()
+    for l in new.layers:
+        l.unlock()
+        if helpers:   # layers that are off or frozen in Inventor's file only hide its helpers
+            l.on(), l.thaw()
     for e in ents:
         if e.dxf.layer.startswith("*"):
             e.dxf.layer = "0"
@@ -515,7 +531,7 @@ def put(src, dst):
 
 # ---------------------------------------------------------------- one drawing
 def convert(src, folder):
-    """Returns what was made and what to look at: files, views, short (views drawn with a piece left out), aside (views beside the paper),
+    """Returns what was made and what to look at: files, made (what is in each: sheet, views, model), views, short (views drawn with a piece left out), aside (views beside the paper),
     homeless (views in no window), unread (objects that CADCraft could not read) and lost (kinds of objects left out, with how many)."""
     lost = Counter()
     if src.suffix.lower() not in (".dwg", ".dxf"):
@@ -539,6 +555,8 @@ def convert(src, folder):
         lost["CENTER LINE"] += draw_marks(doc, marks)
         symbols(doc)
         own = own_views(doc, handles)
+        if not handles:
+            tidy(doc)
         papers = [doc.layout(n) for n in doc.layouts.names_in_taborder() if not doc.layout(n).is_modelspace]
         sheets, short, aside = [], [], []
         for lay in papers:
@@ -548,10 +566,14 @@ def convert(src, folder):
             if ents:
                 sheets.append(("", None, ents))
             short += broken([v for v in lay.query("VIEWPORT") if v in own and scale(v) > 0], said(doc, lay))
-        if not sheets:   # drawn in the model only
-            sheets = [("", None, [x for e in doc.modelspace() for x in flat(e, lost)])]
-        made = [Path(t, "sheet.dxf")]
-        write(doc, beside(sheets, lost), made[0], lost, key)
+        # What is in the model of another program is the drawing itself; in Inventor's it is the views on top of each other
+        model = [] if handles and sheets else [x for e in doc.modelspace() for x in flat(e, lost if not sheets else Counter())]
+        made, what = [Path(t, "sheet.dxf")], ["sheet" if sheets else "model"]
+        write(doc, beside(sheets or [("", None, model)], lost), made[0], lost, key, bool(handles))
+        if sheets and model and bbox.extents(model, fast=True).has_data:
+            made.append(Path(t, "model.dxf"))
+            what.append("model")
+            write(doc, beside([("", None, model)], lost), made[1], lost, key, False)
         if own:
             groups = []
             for v, e in own.items():
@@ -562,7 +584,8 @@ def convert(src, folder):
             if size:
                 wide = max(max(s.x for s in size), math.sqrt(sum(s.x * s.y for s in size)) * 1.6)
                 made.append(Path(t, "views.dxf"))
-                write(doc, beside(groups, lost, wide), made[1], lost, key)
+                what.append("views")
+                write(doc, beside(groups, lost, wide), made[1], lost, key, True)
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except OSError as e:
@@ -570,12 +593,12 @@ def convert(src, folder):
         places = names(folder, src.stem, key)
         for a, b in zip(made, places):
             put(a, b)
-        if len(made) == 1 and places[1].exists():   # from an earlier run, when the drawing still had views
+        if len(made) == 1 and places[1].exists():   # from an earlier run, when the drawing still had more
             try:
                 places[1].unlink()
             except OSError:
                 pass
-    return {"files": [p.name for p, _ in zip(places, made)], "views": len(own), "short": [name_of(doc, own[v]) for v in short], "aside": len(aside),
+    return {"files": [p.name for p, _ in zip(places, made)], "made": what, "views": len(own), "short": [name_of(doc, own[v]) for v in short], "aside": len(aside),
             "homeless": len(handles) - len(own), "unread": len(unread), "lost": {k: n for k, n in lost.items() if n and k not in HARMLESS}}
 
 

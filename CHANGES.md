@@ -1,5 +1,13 @@
 # Changes
 
+## 0.2.0
+
+- a version for Linux: a `.deb` with the same window, and the command `sraka --to` for servers
+- the window and the guides are in English
+- a drawing from another program that has a sheet now also gives its model in real size, `name_1-1.dxf`; before, only the sheet was made
+- in drawings from other programs hidden layers stay hidden (before, they were switched on)
+- a missing external reference is said
+
 ## 0.1.0
 
 The first version with a window. The converter is the earlier `inventor-to-dxf` tool, with these changes:

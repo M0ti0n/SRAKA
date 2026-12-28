@@ -12,7 +12,7 @@ namespace Sraka
             DispatcherUnhandledException += (s, x) =>
             {
                 x.Handled = true;
-                MessageBox.Show("Zgodila se je napaka:\n" + x.Exception.Message, "SRAKA", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("An error occurred:\n" + x.Exception.Message, "SRAKA", MessageBoxButton.OK, MessageBoxImage.Error);
             };
             var w = new MainWindow();
             MainWindow = w;

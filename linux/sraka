@@ -1,0 +1,14 @@
+#!/bin/sh
+# sraka [drawings and folders ...]                     opens the window
+# sraka --to FOLDER [--json] drawing.dwg | folder ...  converts without a window, also on a server
+at=/opt/sraka
+for a in "$@"; do
+  case "$a" in
+    --to|--to=*|--help|-h) exec "$at/python/bin/python3.13" -I -B -X utf8 "$at/convert.py" "$@" ;;
+  esac
+done
+if [ -z "$DISPLAY$WAYLAND_DISPLAY" ]; then
+  echo "There is no screen here. Without a window:  sraka --to FOLDER drawing.dwg" >&2
+  exit 1
+fi
+exec "$at/python/bin/python3.13" -I -B -X utf8 "$at/window.py" "$@"

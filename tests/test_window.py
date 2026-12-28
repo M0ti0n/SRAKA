@@ -23,7 +23,7 @@ import drawings
 
 SHOTS = HERE.parent / "shots"
 SHOTS.mkdir(exist_ok=True)
-MEMORY = Path(os.environ["LOCALAPPDATA"], "SRAKA", "ciljna-mapa.txt")
+MEMORY = Path(os.environ["LOCALAPPDATA"], "SRAKA", "destination.txt")
 ui.SetGlobalSearchTimeout(5)
 
 
@@ -91,26 +91,26 @@ class Window(unittest.TestCase):
     def test_1_empty(self):
         self.start()
         self.shot("1-empty")
-        self.assertEqual(self.status(), "Na seznamu še ni risb")
+        self.assertEqual(self.status(), "No drawings on the list yet")
         self.assertFalse(self.by("go").IsEnabled)
         self.assertTrue(self.by("target").GetPattern(ui.PatternId.ValuePattern).Value.endswith("\\SRAKA"))
 
     def test_2_convert(self):
         self.start(self.src)
-        self.wait(lambda s: s == "Na seznamu: 5 risb")
+        self.wait(lambda s: s == "5 drawings on the list")
         self.assertEqual([r.split(",")[0] for r in self.rows()], ["1700-10-01 OHIŠJE.dwg", "1700-20-01 TRANSPORTER.dwg", "1700-30-02 GRED.dwg", "1700-40-05 POKVARJENA.dwg", "1700-31-01 POKROV.DWG"])
         self.shot("2-list")
         self.set_target(self.to)
         t = time.time()
         self.click("go")
-        self.wait(lambda s: s.startswith("Pretvarjam 2"))
+        self.wait(lambda s: s.startswith("Converting 2"))
         self.shot("3-converting")
-        self.wait(lambda s: s.startswith("Pretvorjeno"))
+        self.wait(lambda s: s.startswith("Converted"))
         print(f"five drawings: {time.time() - t:.1f} s")
         self.shot("4-done")
-        self.assertEqual(self.status(), "Pretvorjeno: 4  ·  ni uspelo: 1")
-        self.assertIn("1700-40-05 POKVARJENA.dwg, Ni uspelo, CADCraft risbe ne odpre", self.rows())
-        self.assertIn("1700-10-01 OHIŠJE.dwg, Pretvorjeno, 1 datoteka: list", self.rows())
+        self.assertEqual(self.status(), "Converted: 4  ·  failed: 1")
+        self.assertIn("1700-40-05 POKVARJENA.dwg, Failed, CADCraft cannot open it", self.rows())
+        self.assertIn("1700-10-01 OHIŠJE.dwg, Converted, 1 file: model 1:1", self.rows())
         self.assertEqual(sorted(p.name for p in self.to.iterdir()), ["1700-10-01 OHIŠJE.dxf", "1700-20-01 TRANSPORTER.dxf", "1700-30-02 GRED.dxf", "1700-31-01 POKROV.dxf"])
         self.assertEqual(len(ezdxf.readfile(self.to / "1700-10-01 OHIŠJE.dxf").modelspace().query("CIRCLE")), 1)
         self.assertTrue(self.seen("open") and not self.seen("go"))
@@ -123,19 +123,19 @@ class Window(unittest.TestCase):
         for i in range(1, 41):
             shutil.copyfile(self.src / "1700-10-01 OHIŠJE.dwg", many / f"1700-50-{i:02}.dwg")
         self.start(many)
-        self.wait(lambda s: s == "Na seznamu: 40 risb")
+        self.wait(lambda s: s == "40 drawings on the list")
         self.set_target(self.to)
         self.click("go")
-        self.wait(lambda s: s.startswith("Pretvarjam"))
+        self.wait(lambda s: s.startswith("Converting"))
         time.sleep(0.4)
         self.click("stop")
-        self.wait(lambda s: s.startswith("Na seznamu: 40 risb"), 10)
-        self.assertEqual([r for r in self.rows() if "Pretvarjam" in r], [])
+        self.wait(lambda s: s.startswith("40 drawings on the list"), 10)
+        self.assertEqual([r for r in self.rows() if "Converting" in r], [])
         self.assertNotIn("cadcraft-cli", subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout)
         self.assertEqual([p.name for p in self.to.glob("*.part")], [])
         made = len(list(self.to.iterdir()))
         self.click("go")      # it goes on from there
-        self.wait(lambda s: s.startswith("Pretvarjam"))
+        self.wait(lambda s: s.startswith("Converting"))
         self.p.kill(), self.p.wait()
         time.sleep(1)         # what it was running ends with it
         self.assertNotIn("cadcraft-cli", subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout)
@@ -143,10 +143,10 @@ class Window(unittest.TestCase):
 
     def test_4_wrong_folder(self):
         self.start(self.src / "1700-10-01 OHIŠJE.dwg")
-        self.wait(lambda s: s == "Na seznamu: 1 risba")
+        self.wait(lambda s: s == "1 drawing on the list")
         self.set_target("nekam")
         self.click("go")
-        self.wait(lambda s: s.startswith("Vpiši celo pot"), 5)
+        self.wait(lambda s: s.startswith("Enter the full path"), 5)
         self.shot("5-wrong-folder")
 
     def test_5_drag(self):
@@ -166,41 +166,41 @@ class Window(unittest.TestCase):
             move(100 + (r.xcenter() - 100) * i // 20, 100 + (r.ycenter() - 100) * i // 20), button(1, 0, 0, 0, 0), time.sleep(0.03)
         self.shot("6-dragging")
         button(4, 0, 0, 0, 0)
-        self.wait(lambda s: s == "Na seznam gredo samo risbe DWG. Izpuščenih: 1", 10)
+        self.wait(lambda s: s == "Only DWG drawings go on the list. Left out: 1", 10)
         self.assertEqual(sorted(x.split(",")[0] for x in self.rows()), ["1700-10-01 OHIŠJE.dwg", "1700-31-01 POKROV.DWG"])
         self.click("clear")
-        self.wait(lambda s: s == "Na seznamu še ni risb", 5)
+        self.wait(lambda s: s == "No drawings on the list yet", 5)
 
     def test_6_maximized(self):
         self.start(self.src)
         self.by("maximize").Click(simulateMove=False)
         time.sleep(1)
         self.shot("7-maximized")
-        self.assertEqual(self.by("maximize").Name, "Obnovi")
+        self.assertEqual(self.by("maximize").Name, "Restore")
 
     def test_7_choose_folder(self):
         self.to.mkdir()
         self.start(self.src / "1700-10-01 OHIŠJE.dwg")
         self.set_target(self.to)
-        for button, title in (("choose", "Kam naj shranim DXF?"), ("addFolder", "Dodaj vse risbe iz mape")):
+        for button, title in (("choose", "Where should the DXF files go?"), ("addFolder", "Add all drawings from a folder")):
             self.click(button)
             d = self.w.WindowControl(searchDepth=3, Name=title)
             self.assertTrue(d.Exists(10), title)
             self.shot("8-" + button)
             if button == "choose":      # it opens in the folder that is in the box; without another choice that one is taken
-                d.ButtonControl(Name="Izberi mapo").GetPattern(ui.PatternId.InvokePattern).Invoke()
+                d.ButtonControl(Name="Select folder").GetPattern(ui.PatternId.InvokePattern).Invoke()
             else:
                 d.SendKeys("{Esc}")
             self.assertTrue(ui.WaitForDisappear(d, 10))
             self.assertEqual(os.path.realpath(self.by("target").GetPattern(ui.PatternId.ValuePattern).Value), os.path.realpath(self.to))
-            self.assertEqual(self.status(), "Na seznamu: 1 risba")
+            self.assertEqual(self.status(), "1 drawing on the list")
 
     def test_8_not_unpacked(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
             shutil.copyfile(PROGRAM / "SRAKA.exe", Path(t, "SRAKA.exe"))
             self.start(self.src / "1700-10-01 OHIŠJE.dwg", program=Path(t))
             self.click("go")
-            self.wait(lambda s: "razpakiraj cel ZIP" in s, 5)
+            self.wait(lambda s: "Unpack the whole ZIP" in s, 5)
             self.p.kill(), self.p.wait()
 
 

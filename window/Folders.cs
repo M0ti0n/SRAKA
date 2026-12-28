@@ -76,7 +76,7 @@ namespace Sraka
             d.GetOptions(out options);
             d.SetOptions(options | 0x20 | 0x40);       // folders, and only such that are real
             d.SetTitle(title);
-            d.SetOkButtonLabel("Izberi mapo");
+            d.SetOkButtonLabel("Select folder");
             if (!string.IsNullOrEmpty(from) && Directory.Exists(from))
             {
                 IShellItem start;

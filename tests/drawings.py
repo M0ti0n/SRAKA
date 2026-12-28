@@ -1,7 +1,8 @@
 """Made-up drawings for the tests: no real drawing is in this repository.
 
 inventor(path)   a DXF as CADCraft gives it for an Inventor DWG: every view is Inventor's own object, all lie on top of each other in the model
-plain(path)      an ordinary drawing: a plate with a hole in the model, and a sheet with a window
+plain(path)      an ordinary drawing: a plate with a hole, only in the model
+with_sheet(path) the same with a sheet that shows it 1:5
 dwg(dxf, path)   the DWG of a DXF, made by CADCraft
 """
 import subprocess
@@ -59,6 +60,24 @@ def inventor(path, says=400, spline=False):
             out += lines[i:i + 2]
             i += 2
     Path(path).write_text("\n".join(out + lines[i:]), "utf-8")
+    return Path(path)
+
+
+def with_sheet(path):
+    """As drawn in AutoCAD: the model in real size with a block, a hidden layer and a missing xref, and a sheet A4 that shows it 1:5 in a frame."""
+    doc = ezdxf.readfile(plain(path))
+    msp = doc.modelspace()
+    doc.layers.add("OFF").off(), doc.layers.add("FROZEN").freeze()
+    slot = doc.blocks.new("SLOT")
+    slot.add_circle((0, 0), 6)
+    msp.add_blockref("SLOT", (30, 50)), msp.add_blockref("SLOT", (270, 50))
+    msp.add_blockref("SLOT", (60, 50), dxfattribs={"layer": "FROZEN"})
+    msp.add_circle((90, 50), 7, dxfattribs={"layer": "OFF"})
+    lay = doc.layout("Layout1")
+    lay.page_setup(size=(297, 210), margins=(0, 0, 0, 0), units="mm")
+    lay.add_lwpolyline([(5, 5), (292, 5), (292, 205), (5, 205)], close=True)
+    lay.add_viewport((150, 120), (100, 60), (150, 50), 300).dxf.status = 2
+    doc.saveas(path)
     return Path(path)
 
 

@@ -43,6 +43,7 @@ class Convert(unittest.TestCase):
     def test_inventor_views(self):
         r = self.good(drawings.inventor(self.at / "1700-10-01 OHIŠJE.dxf"))
         self.assertEqual(r["files"], ["1700-10-01 OHIŠJE.dxf", "1700-10-01 OHIŠJE_1-1.dxf"])
+        self.assertEqual(r["made"], ["sheet", "views"])
         self.assertEqual((r["views"], r["short"], r["homeless"], r["lost"], r["unread"]), (2, [], 0, {}, 0))
         doc, *_ = self.size(r["files"][1])
         self.assertEqual(sorted(c.dxf.radius for c in doc.modelspace().query("CIRCLE")), [25, 50])
@@ -60,9 +61,27 @@ class Convert(unittest.TestCase):
         src = drawings.dwg(drawings.plain(self.at / "a.dxf"), self.at / "563-12 STARA RISBA.DWG")
         before = src.read_bytes()
         r = self.good(src)
-        self.assertEqual(r["files"], ["563-12 STARA RISBA.dxf"])
+        self.assertEqual((r["files"], r["made"]), (["563-12 STARA RISBA.dxf"], ["model"]))
         self.assertEqual(self.size(r["files"][0])[1:], (300, 100))
         self.assertEqual(src.read_bytes(), before)
+
+    def test_dwg_with_a_sheet(self):
+        r = self.good(drawings.dwg(drawings.with_sheet(self.at / "a.dxf"), self.at / "b.dwg"))
+        self.assertEqual((r["files"], r["made"], r["lost"]), (["b.dxf", "b_1-1.dxf"], ["sheet", "model"], {}))
+        doc, *size = self.size("b.dxf")
+        self.assertEqual(size, [287, 200])
+        self.assertIn(4, [round(c.dxf.radius, 3) for c in doc.modelspace().query("CIRCLE")])   # the hole, 1:5
+        doc, *size = self.size("b_1-1.dxf")
+        self.assertEqual(size, [300, 100])
+        self.assertEqual(sorted((c.dxf.radius, c.dxf.layer) for c in doc.modelspace().query("CIRCLE")), [(6, "0"), (6, "0"), (7, "OFF"), (20, "0")])
+        self.assertTrue(doc.layers.get("OFF").is_off())   # what is hidden in the drawing stays hidden
+
+    def test_missing_xref_is_said(self):
+        doc = ezdxf.readfile(drawings.plain(self.at / "a.dxf"))
+        doc.add_xref_def("other.dwg", "OTHER")
+        doc.modelspace().add_blockref("OTHER", (0, 0))
+        doc.saveas(self.at / "a.dxf")
+        self.assertEqual(self.good(self.at / "a.dxf")["lost"], {"XREF": 1})
 
     def test_names(self):
         (self.at / "one").mkdir(), (self.at / "two").mkdir()

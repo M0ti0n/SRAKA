@@ -28,8 +28,8 @@ namespace Sraka
         }
 
         public bool Done { get { return State == State.Good || State == State.Look || State == State.Bad; } }
-        public string Label { get { return new[] { "Čaka", "Pretvarjam …", "Pretvorjeno", "Pretvorjeno, preveri", "Ni uspelo" }[(int)State]; } }
-        public string RemoveName { get { return "Odstrani " + Name; } }
+        public string Label { get { return new[] { "Waiting", "Converting…", "Converted", "Converted, please check", "Failed" }[(int)State]; } }
+        public string RemoveName { get { return "Remove " + Name; } }
         public string Spoken { get { return Name + ", " + Label + (More.Length > 0 ? ", " + More : ""); } }
 
         public void Set(State state, string more = "", string tip = null)
@@ -45,18 +45,19 @@ namespace Sraka
         {
             if (!(bool)r["ok"]) { Set(State.Bad, Why((string)r["why"]), (string)r["text"]); return; }
             var files = ((System.Collections.IEnumerable)r["files"]).Cast<string>().ToList();
+            var made = ((System.Collections.IEnumerable)r["made"]).Cast<string>().ToList();
             var cut = ((System.Collections.IEnumerable)r["short"]).Cast<string>().ToList();
             var lost = (IDictionary<string, object>)r["lost"];
             int unread = (int)r["unread"], homeless = (int)r["homeless"];
-            var tip = new List<string> { "Narejeno: " + string.Join(", ", files) };
-            if (cut.Count > 0) tip.Add("Prekratko v datoteki 1:1 (po tem ne meri in ne reži): " + string.Join(", ", cut));
-            if (lost.Count > 0) tip.Add("Manjka: " + string.Join(", ", lost.Select(x => x.Value + " × " + x.Key)));
-            if (unread > 0) tip.Add("CADCraft ni prebral predmetov: " + unread);
-            if (homeless > 0) tip.Add("Pogledov, ki niso na nobenem listu: " + homeless);
-            string more = cut.Count == 1 ? "Pogled z izpuščenim kosom je prekratek"
-                : cut.Count > 1 ? "Pogledi z izpuščenim kosom so prekratki"
-                : lost.Count > 0 || unread > 0 || homeless > 0 ? "Nekaj predmetov manjka"
-                : files.Count > 1 ? "2 datoteki: list in pogledi 1:1" : "1 datoteka: list";
+            var tip = new List<string> { "Made: " + string.Join(", ", files) };
+            if (cut.Count > 0) tip.Add("Too short in the 1:1 file (do not measure or cut by it): " + string.Join(", ", cut));
+            if (lost.Count > 0) tip.Add("Missing: " + string.Join(", ", lost.Select(x => x.Value + " × " + x.Key)));
+            if (unread > 0) tip.Add("Objects that CADCraft could not read: " + unread);
+            if (homeless > 0) tip.Add("Views that are on no sheet: " + homeless);
+            string more = cut.Count == 1 ? "A view with a piece left out is too short"
+                : cut.Count > 1 ? "Views with a piece left out are too short"
+                : lost.Count > 0 || unread > 0 || homeless > 0 ? "Some objects are missing"
+                : files.Count > 1 ? "2 files: sheet and " + made[1] + " 1:1" : made[0] == "model" ? "1 file: model 1:1" : "1 file: sheet";
             Set(cut.Count > 0 || lost.Count > 0 || unread > 0 || homeless > 0 ? State.Look : State.Good, more, string.Join("\n", tip));
         }
 
@@ -64,16 +65,16 @@ namespace Sraka
         {
             switch (code)
             {
-                case "missing": return "Risbe ni več tam";
-                case "read": return "Risbe ne morem prebrati";
-                case "not_dwg": return "To ni risba DWG";
-                case "no_cadcraft": return "Manjka CADCraft; razpakiraj cel ZIP";
-                case "open": return "CADCraft risbe ne odpre";
-                case "empty": return "Risba je prazna";
-                case "folder": return "Ciljne mape ne morem narediti";
-                case "locked": return "DXF je odprt v drugem programu";
-                case "write": return "V ciljno mapo ne morem pisati";
-                default: return "Pretvornik se je ustavil z napako";
+                case "missing": return "The drawing is no longer there";
+                case "read": return "The drawing cannot be read";
+                case "not_dwg": return "This is not a DWG drawing";
+                case "no_cadcraft": return "CADCraft is missing; unpack the whole ZIP";
+                case "open": return "CADCraft cannot open it";
+                case "empty": return "The drawing is empty";
+                case "folder": return "The destination folder cannot be created";
+                case "locked": return "The DXF is open in another program";
+                case "write": return "Cannot write to the destination folder";
+                default: return "The converter stopped with an error";
             }
         }
     }

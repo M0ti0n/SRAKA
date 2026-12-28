@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SRAKA
+GenericName=DWG to plain DXF
+Comment=Turns DWG drawings, also from Inventor, into plain DXF
+Exec=sraka %F
+Icon=sraka
+Terminal=false
+Categories=Graphics;Engineering;
+Keywords=DWG;DXF;CAD;Inventor;convert;
+StartupWMClass=sraka

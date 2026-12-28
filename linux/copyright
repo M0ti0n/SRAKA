@@ -1,0 +1,14 @@
+SRAKA: https://github.com/M0ti0n/SRAKA
+
+In /opt/sraka are also, each with its own license:
+
+  Python                      PSF license               python/lib/python3.13/LICENSE.txt
+  ezdxf, fonttools, pyparsing MIT                       python/lib/python3.13/site-packages/*.dist-info
+  numpy                       BSD                       the same
+  typing_extensions           PSF license               the same
+  Qt and PySide6 6.12.1       LGPL v3                   the same; source: https://download.qt.io and https://code.qt.io/pyside/pyside-setup.git
+  CADCraft 0.22.1             MIT or Apache 2.0         cadcraft/; its DWG reader (acadrust) MPL 2.0
+  Barlow, the font            SIL Open Font License     fonts/OFL.txt
+
+Qt is used as separate shared libraries, in python/lib/python3.13/site-packages/PySide6/Qt/lib; they can be replaced by your own build.
+The LGPL v3 and the GPL v3 are in /usr/share/common-licenses on Debian and Ubuntu.
