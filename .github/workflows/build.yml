@@ -128,7 +128,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          $v = ([xml](Get-Content window/Sraka.csproj)).Project.PropertyGroup[0].Version
+          $v = ([xml](Get-Content window/Sraka.csproj)).Project.PropertyGroup.Version
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "no version: '$v'" }
           @"
           - **Windows:** download ``SRAKA.zip``, unpack all of it and start ``SRAKA.exe``
           - **Ubuntu:** download ``sraka_${v}_amd64.deb`` and install it with ``sudo apt install ./sraka_${v}_amd64.deb``
