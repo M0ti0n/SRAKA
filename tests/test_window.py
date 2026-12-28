@@ -64,7 +64,7 @@ class Window(unittest.TestCase):
         return self.w.Control(AutomationId=name)
 
     def click(self, name):
-        self.by(name).GetInvokePattern().Invoke()
+        self.by(name).GetPattern(ui.PatternId.InvokePattern).Invoke()
 
     def status(self):
         return self.by("status").Name
@@ -82,7 +82,7 @@ class Window(unittest.TestCase):
         return [x.Name for x in self.by("list").GetChildren() if x.ControlTypeName == "ListItemControl"]
 
     def set_target(self, path):
-        self.by("target").GetValuePattern().SetValue(str(path))
+        self.by("target").GetPattern(ui.PatternId.ValuePattern).SetValue(str(path))
 
     def seen(self, name):
         c = self.by(name)
@@ -93,7 +93,7 @@ class Window(unittest.TestCase):
         self.shot("1-empty")
         self.assertEqual(self.status(), "Na seznamu še ni risb")
         self.assertFalse(self.by("go").IsEnabled)
-        self.assertTrue(self.by("target").GetValuePattern().Value.endswith("\\SRAKA"))
+        self.assertTrue(self.by("target").GetPattern(ui.PatternId.ValuePattern).Value.endswith("\\SRAKA"))
 
     def test_2_convert(self):
         self.start(self.src)
@@ -142,7 +142,7 @@ class Window(unittest.TestCase):
 
     def test_5_drag(self):
         self.start()
-        self.w.GetTransformPattern().Move(300, 60)
+        self.w.GetPattern(ui.PatternId.TransformPattern).Move(300, 60)
         names = Path(tempfile.gettempdir(), "drag these.txt")
         names.write_text("\n".join(map(str, (self.src / "PODMAPA", self.src / "1700-10-01 OHIŠJE.dwg", self.src / "opis.txt"))), "utf-8-sig")
         self.addCleanup(names.unlink)
