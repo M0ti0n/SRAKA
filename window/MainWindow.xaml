@@ -291,7 +291,7 @@
         </Border>
       </DockPanel>
 
-      <CheckBox x:Name="realSize" Grid.Row="3" Style="{StaticResource Tick}" Margin="0,14,0,0" HorizontalAlignment="Left" Click="OnRealSize" Content="Also make the 1:1 file (views or model in real size)" />
+      <CheckBox x:Name="realSize" Grid.Row="3" Style="{StaticResource Tick}" Margin="0,14,0,0" HorizontalAlignment="Left" Content="Also make the 1:1 file (views or model in real size)" />
 
       <DockPanel Grid.Row="4" Margin="0,14,0,0">
         <Grid DockPanel.Dock="Right" Margin="20,0,0,0">

@@ -33,6 +33,8 @@ namespace Sraka
             list.ItemsSource = drawings;
             target.Text = Remembered();
             realSize.IsChecked = !File.Exists(NoRealSize);
+            realSize.Checked += (s, e) => Remember();         // and not Click, which a screen reader does not make
+            realSize.Unchecked += (s, e) => Remember();
             target.TextChanged += (s, e) => { targetFrame.BorderBrush = Paint("#8A939E"); };
             PreviewDragEnter += OnOver;                  // before the box for the folder, which would refuse files
             PreviewDragOver += OnOver;
@@ -88,8 +90,6 @@ namespace Sraka
             Remember();
             Say(null);
         }
-
-        void OnRealSize(object sender, RoutedEventArgs e) { Remember(); }
 
         void OnOpen(object sender, RoutedEventArgs e)
         {
