@@ -118,19 +118,28 @@ class Window(unittest.TestCase):
         self.assertEqual(list(Path(tempfile.gettempdir()).glob("sraka-*")), [])
 
     def test_3_stop(self):
-        self.start(self.src)
-        self.wait(lambda s: s == "Na seznamu: 5 risb")
+        many = self.to.parent / "many"      # so many that it is surely stopped in the middle
+        many.mkdir()
+        for i in range(1, 41):
+            shutil.copyfile(self.src / "1700-10-01 OHIŠJE.dwg", many / f"1700-50-{i:02}.dwg")
+        self.start(many)
+        self.wait(lambda s: s == "Na seznamu: 40 risb")
         self.set_target(self.to)
         self.click("go")
-        self.wait(lambda s: s.startswith("Pretvarjam 1"))
+        self.wait(lambda s: s.startswith("Pretvarjam"))
         time.sleep(0.4)
         self.click("stop")
-        self.wait(lambda s: s.startswith("Na seznamu: 5"), 10)
+        self.wait(lambda s: s.startswith("Na seznamu: 40 risb"), 10)
         self.assertEqual([r for r in self.rows() if "Pretvarjam" in r], [])
-        left = subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout
-        self.assertNotIn("cadcraft-cli", left)
-        self.click("go")
-        self.wait(lambda s: s.startswith("Pretvorjeno: 4"))
+        self.assertNotIn("cadcraft-cli", subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout)
+        self.assertEqual([p.name for p in self.to.glob("*.part")], [])
+        made = len(list(self.to.iterdir()))
+        self.click("go")      # it goes on from there
+        self.wait(lambda s: s.startswith("Pretvarjam"))
+        self.p.kill(), self.p.wait()
+        time.sleep(1)         # what it was running ends with it
+        self.assertNotIn("cadcraft-cli", subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout)
+        self.assertLess(made, 40)
 
     def test_4_wrong_folder(self):
         self.start(self.src / "1700-10-01 OHIŠJE.dwg")
