@@ -169,7 +169,24 @@ class Window(unittest.TestCase):
         self.shot("7-maximized")
         self.assertEqual(self.by("maximize").Name, "Obnovi")
 
-    def test_7_not_unpacked(self):
+    def test_7_choose_folder(self):
+        self.to.mkdir()
+        self.start(self.src / "1700-10-01 OHIŠJE.dwg")
+        self.set_target(self.to)
+        for button, title in (("choose", "Kam naj shranim DXF?"), ("addFolder", "Dodaj vse risbe iz mape")):
+            self.click(button)
+            d = self.w.WindowControl(searchDepth=3, Name=title)
+            self.assertTrue(d.Exists(10), title)
+            self.shot("8-" + button)
+            if button == "choose":      # it opens in the folder that is in the box; without another choice that one is taken
+                d.ButtonControl(Name="Izberi mapo").GetPattern(ui.PatternId.InvokePattern).Invoke()
+            else:
+                d.SendKeys("{Esc}")
+            self.assertTrue(ui.WaitForDisappear(d, 10))
+            self.assertEqual(os.path.realpath(self.by("target").GetPattern(ui.PatternId.ValuePattern).Value), os.path.realpath(self.to))
+            self.assertEqual(self.status(), "Na seznamu: 1 risba")
+
+    def test_8_not_unpacked(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
             shutil.copyfile(PROGRAM / "SRAKA.exe", Path(t, "SRAKA.exe"))
             self.start(self.src / "1700-10-01 OHIŠJE.dwg", program=Path(t))
