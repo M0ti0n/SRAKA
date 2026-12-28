@@ -33,6 +33,12 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.13"
+      - name: The version, read as the release reads it
+        run: |
+          $v = ([xml](Get-Content window/Sraka.csproj)).Project.PropertyGroup.Version
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "no version: '$v'" }
+          if (-not (Select-String -Quiet -SimpleMatch "sraka_${v}_amd64.deb" README.md)) { throw "README.md names another version than $v" }
+          "version $v"
       - name: The window
         run: dotnet build window -c Release -o built
       - name: Everything in one folder

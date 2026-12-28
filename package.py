@@ -82,6 +82,7 @@ def windows(exe, out):
     shutil.copyfile(HERE / "engine" / "convert.py", program / "convert.py")
     shutil.copyfile(HERE / "window" / "fonts" / "OFL.txt", program / "Barlow font license.txt")
     shutil.copyfile(exe, top / "SRAKA.exe")
+    (top / "LICENSE.txt").write_text((HERE / "LICENSE").read_text("utf-8"), "utf-8", newline="\r\n")
     (top / "README.txt").write_text((HERE / "README.txt").read_text("utf-8"), "utf-8-sig", newline="\r\n")
     compiled(program / "python" / "Lib", program)
 
@@ -144,7 +145,7 @@ def linux(out):
 
     share = top / "usr" / "share"
     for a, b in (("linux/sraka", top / "usr/bin/sraka"), ("linux/sraka.desktop", share / "applications/sraka.desktop"), ("window/sraka.svg", share / "icons/hicolor/scalable/apps/sraka.svg"),
-                 ("linux/sraka.png", share / "icons/hicolor/256x256/apps/sraka.png"), ("linux/copyright", share / "doc/sraka/copyright")):
+                 ("linux/sraka.png", share / "icons/hicolor/256x256/apps/sraka.png"), ("linux/copyright", share / "doc/sraka/copyright"), ("LICENSE", share / "doc/sraka/LICENSE")):
         b.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE / a, b)
     (share / "doc/sraka/changelog.gz").write_bytes(gzip.compress((HERE / "CHANGES.md").read_bytes(), 9, mtime=0))

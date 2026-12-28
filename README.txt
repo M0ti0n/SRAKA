@@ -15,5 +15,7 @@ Your drawing is only read, never changed.
 IMPORTANT: a view marked BROKEN VIEW, TOO SHORT is drawn with a piece left out, so it is too short in the _1-1 file.
 Do not measure or cut by it. SRAKA does not recognize every such view, so always compare long parts with the drawing.
 
+SRAKA is free software under the GNU AGPL v3 (LICENSE.txt). Its source: https://github.com/M0ti0n/SRAKA
+
 The folder "program" holds Python (PSF license), ezdxf (MIT), numpy (BSD), fonttools (MIT), pyparsing (MIT), typing_extensions (PSF)
 and CADCraft (MIT or Apache 2.0; its DWG reader is under MPL 2.0). Their licenses are in their folders. The font of the window is Barlow (OFL).

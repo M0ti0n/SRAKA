@@ -1,7 +1,8 @@
 # Changes
 
-## Next
+## 0.2.1
 
+- SRAKA has a license: GNU AGPL v3
 - the icon in the top bar is 36 px, as in the other apps; the bar stays 46 px high
 
 ## 0.2.0

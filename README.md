@@ -15,7 +15,7 @@ paid digital signature.
 **Ubuntu 24.04 or newer.** Install the `.deb`, then start SRAKA from the menu:
 
 ```
-sudo apt install ./sraka_0.2.0_amd64.deb
+sudo apt install ./sraka_0.2.1_amd64.deb
 ```
 
 Nothing else is needed: Python and [CADCraft](https://github.com/storytold/cadcraft), which opens the DWG, are inside.
@@ -71,3 +71,8 @@ python engine/convert.py --to results drawing.dwg
 ```
 
 This needs `pip install -r engine/requirements.txt` (Python 3.13) and `cadcraft-cli` in the PATH or in `CADCRAFT_CLI`.
+
+## License
+
+SRAKA is free software under the [GNU AGPL v3](LICENSE): anyone may use, change and share it, and whoever shares a changed version, or offers it over a network, has to
+give its source under the same license. Python, Qt, CADCraft and the font, which are in the packages, keep [their own licenses](linux/copyright).
