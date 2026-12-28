@@ -76,6 +76,18 @@ class Convert(unittest.TestCase):
         self.assertEqual(sorted((c.dxf.radius, c.dxf.layer) for c in doc.modelspace().query("CIRCLE")), [(6, "0"), (6, "0"), (7, "OFF"), (20, "0")])
         self.assertTrue(doc.layers.get("OFF").is_off())   # what is hidden in the drawing stays hidden
 
+    def test_without_the_second_file(self):
+        for made in (drawings.inventor(self.at / "x.dxf", says=900), drawings.with_sheet(self.at / "y.dxf")):
+            r = convert.result(made, self.to, False)
+            self.assertEqual((r["ok"], r["files"], r["made"], r["short"]), (True, [made.name], ["sheet"], []))
+        self.assertEqual(len(list(self.to.iterdir())), 2)
+        self.good(self.at / "x.dxf")
+        old = (self.to / "x_1-1.dxf").read_bytes()
+        convert.result(self.at / "x.dxf", self.to, False)      # one from before stays
+        self.assertEqual((self.to / "x_1-1.dxf").read_bytes(), old)
+        r = convert.result(drawings.plain(self.at / "z.dxf"), self.to, False)      # only in the model: that is the first file
+        self.assertEqual((r["files"], r["made"]), (["z.dxf"], ["model"]))
+
     def test_missing_xref_is_said(self):
         doc = ezdxf.readfile(drawings.plain(self.at / "a.dxf"))
         doc.add_xref_def("other.dwg", "OTHER")

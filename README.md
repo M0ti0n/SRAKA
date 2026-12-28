@@ -15,7 +15,7 @@ paid digital signature.
 **Ubuntu 24.04 or newer.** Install the `.deb`, then start SRAKA from the menu:
 
 ```
-sudo apt install ./sraka_0.2.1_amd64.deb
+sudo apt install ./sraka_0.2.2_amd64.deb
 ```
 
 Nothing else is needed: Python and [CADCraft](https://github.com/storytold/cadcraft), which opens the DWG, are inside.
@@ -32,6 +32,7 @@ Nothing else is needed: Python and [CADCraft](https://github.com/storytold/cadcr
 | from another program, with a sheet (layout) | the sheet as it looks on paper | the model in real size |
 | from another program, only in the model | the model in real size | |
 
+To get only the first file, switch off **Also make the 1:1 file**; SRAKA remembers it. A 1:1 file from an earlier run then stays as it was, so it may be out of date.
 Several sheets lie side by side. Your drawing is only read, never changed.
 
 | Status | Meaning |
@@ -45,6 +46,8 @@ On Linux it also works without a window, for example on a server:
 ```
 sraka --to /home/me/DXF /home/me/drawings
 ```
+
+Add `--no-1-1` to get only the first file.
 
 ## Good to know
 

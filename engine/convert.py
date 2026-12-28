@@ -1,12 +1,13 @@
 """DWG (also from Inventor) -> plain DXF. The part of SRAKA that converts; it knows nothing of the window.
 
-    convert.py --to <folder> [--json] <drawing.dwg | folder> ...
+    convert.py --to <folder> [--no-1-1] [--json] <drawing.dwg | folder> ...
 
 For every drawing, in the folder that was named:
     <name>.dxf       the sheet as it looks on paper [mm on paper], several sheets side by side
     <name>_1-1.dxf   from Inventor: every view in real size [mm], side by side, with its name on the layer VIEW_NAME
                      from any other program: the model in real size
 A drawing that is only in the model, without a sheet, gives one file, <name>.dxf, in real size.
+With --no-1-1 the second file is not made. One from an earlier run stays as it is.
 Both hold only lines, arcs, circles, ellipses, splines, texts and hatches in the model: no blocks, windows or Inventor objects.
 The DWG is only read. It is opened with cadcraft-cli (CADCraft, MIT / Apache-2.0).
 
@@ -502,13 +503,13 @@ def made_from(dxf):
     return None
 
 
-def names(folder, stem, key):
+def names(folder, stem, key, real_size=True):
     """Two free names for the results. The results of the same drawing are replaced; any other file stays, and the new one gets a number."""
     n = 1
     while True:
         base = stem if n == 1 else f"{stem} ({n})"
         both = folder / f"{base}.dxf", folder / f"{base}_1-1.dxf"
-        if all(not p.exists() or made_from(p) == key for p in both):
+        if all(not p.exists() or made_from(p) == key for p in both[:2 if real_size else 1]):
             return both
         n += 1
 
@@ -530,7 +531,7 @@ def put(src, dst):
 
 
 # ---------------------------------------------------------------- one drawing
-def convert(src, folder):
+def convert(src, folder, real_size=True):
     """Returns what was made and what to look at: files, made (what is in each: sheet, views, model), views, short (views drawn with a piece left out), aside (views beside the paper),
     homeless (views in no window), unread (objects that CADCraft could not read) and lost (kinds of objects left out, with how many)."""
     lost = Counter()
@@ -570,11 +571,11 @@ def convert(src, folder):
         model = [] if handles and sheets else [x for e in doc.modelspace() for x in flat(e, lost if not sheets else Counter())]
         made, what = [Path(t, "sheet.dxf")], ["sheet" if sheets else "model"]
         write(doc, beside(sheets or [("", None, model)], lost), made[0], lost, key, bool(handles))
-        if sheets and model and bbox.extents(model, fast=True).has_data:
+        if real_size and sheets and model and bbox.extents(model, fast=True).has_data:
             made.append(Path(t, "model.dxf"))
             what.append("model")
             write(doc, beside([("", None, model)], lost), made[1], lost, key, False)
-        if own:
+        if own and real_size:
             groups = []
             for v, e in own.items():
                 label = name_of(doc, e) + (" - BROKEN VIEW, TOO SHORT" if v in short else "")
@@ -590,22 +591,22 @@ def convert(src, folder):
             folder.mkdir(parents=True, exist_ok=True)
         except OSError as e:
             raise Problem("folder", f"the folder cannot be made: {e.strerror or e}") from e
-        places = names(folder, src.stem, key)
+        places = names(folder, src.stem, key, real_size)
         for a, b in zip(made, places):
             put(a, b)
-        if len(made) == 1 and places[1].exists():   # from an earlier run, when the drawing still had more
+        if real_size and len(made) == 1 and places[1].exists():   # from an earlier run, when the drawing still had more
             try:
                 places[1].unlink()
             except OSError:
                 pass
-    return {"files": [p.name for p, _ in zip(places, made)], "made": what, "views": len(own), "short": [name_of(doc, own[v]) for v in short], "aside": len(aside),
+    return {"files": [p.name for p, _ in zip(places, made)], "made": what, "views": len(own), "short": [name_of(doc, own[v]) for v in short if real_size], "aside": len(aside),
             "homeless": len(handles) - len(own), "unread": len(unread), "lost": {k: n for k, n in lost.items() if n and k not in HARMLESS}}
 
 
-def result(src, folder):
+def result(src, folder, real_size=True):
     """convert(), but never an exception: one bad drawing does not stop the others."""
     try:
-        return {"ok": True, **convert(src, folder)}
+        return {"ok": True, **convert(src, folder, real_size)}
     except Problem as e:
         return {"ok": False, "why": e.why, "text": str(e)}
     except Exception as e:
@@ -615,13 +616,14 @@ def result(src, folder):
 def main():
     a = argparse.ArgumentParser(description="DWG (also from Inventor) to plain DXF")
     a.add_argument("--to", required=True, type=Path, help="the folder for the results")
+    a.add_argument("--no-1-1", dest="real_size", action="store_false", help="do not make <name>_1-1.dxf")
     a.add_argument("--json", action="store_true", help="one line of JSON for every drawing")
     a.add_argument("drawings", nargs="+", type=Path)
     o = a.parse_args()
     bad = 0
     for d in o.drawings:
         for f in sorted(p for p in d.iterdir() if p.suffix.lower() == ".dwg") if d.is_dir() else [d]:
-            r = result(f, o.to)
+            r = result(f, o.to, o.real_size)
             bad += not r["ok"]
             if o.json:
                 print(json.dumps(r), flush=True)

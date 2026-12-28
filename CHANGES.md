@@ -1,5 +1,9 @@
 # Changes
 
+## 0.2.2
+
+- the second file, `name_1-1.dxf`, can be switched off: a box in the window, `--no-1-1` for the command
+
 ## 0.2.1
 
 - SRAKA has a license: GNU AGPL v3

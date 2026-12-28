@@ -19,6 +19,7 @@ namespace Sraka
         readonly ObservableCollection<Drawing> drawings = new ObservableCollection<Drawing>();
         readonly Dictionary<string, Drawing> byPath = new Dictionary<string, Drawing>(StringComparer.OrdinalIgnoreCase);
         static readonly string Memory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SRAKA", "destination.txt");
+        static readonly string NoRealSize = Path.Combine(Path.GetDirectoryName(Memory), "no-1-1");      // is there when the 1:1 file is switched off
 
         CancellationTokenSource running;             // while it converts
         CancellationTokenSource search = new CancellationTokenSource();      // for the drawings in folders
@@ -31,6 +32,7 @@ namespace Sraka
             InitializeComponent();
             list.ItemsSource = drawings;
             target.Text = Remembered();
+            realSize.IsChecked = !File.Exists(NoRealSize);
             target.TextChanged += (s, e) => { targetFrame.BorderBrush = Paint("#8A939E"); };
             PreviewDragEnter += OnOver;                  // before the box for the folder, which would refuse files
             PreviewDragOver += OnOver;
@@ -58,6 +60,7 @@ namespace Sraka
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Memory));
                 File.WriteAllText(Memory, target.Text.Trim());
+                if (realSize.IsChecked == true) File.Delete(NoRealSize); else File.WriteAllText(NoRealSize, "");
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
@@ -85,6 +88,8 @@ namespace Sraka
             Remember();
             Say(null);
         }
+
+        void OnRealSize(object sender, RoutedEventArgs e) { Remember(); }
 
         void OnOpen(object sender, RoutedEventArgs e)
         {
@@ -219,7 +224,7 @@ namespace Sraka
                     list.ScrollIntoView(d);
                     Refresh();
                     IDictionary<string, object> r = null;
-                    try { r = await Converter.Convert(d.Path, folder, running.Token); }
+                    try { r = await Converter.Convert(d.Path, folder, realSize.IsChecked == true, running.Token); }
                     catch (Exception x) { problem = "The converter cannot be started: " + x.Message; }
                     if (r == null) { d.Set(State.Waiting); break; }      // stopped: it waits again
                     d.Set(r);
@@ -254,6 +259,7 @@ namespace Sraka
             clear.Visibility = any && !busy ? Visibility.Visible : Visibility.Hidden;
             target.IsReadOnly = busy;
             choose.IsEnabled = !busy;
+            realSize.IsEnabled = !busy;
             stop.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             open.Visibility = !busy && any && waiting == 0 ? Visibility.Visible : Visibility.Collapsed;
             go.Visibility = !busy && open.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;

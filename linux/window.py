@@ -14,13 +14,14 @@ from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QRect, QRectF, QSize, QStandardPaths, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontDatabase, QFontMetrics, QIcon, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QProgressBar, QPushButton,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QProgressBar, QPushButton,
                                QStackedLayout, QStyle, QStyledItemDelegate, QTableView, QToolTip, QVBoxLayout, QWidget)
 
 HERE = Path(__file__).resolve().parent
 ENGINE = next(p for p in (HERE / "convert.py", HERE.parent / "engine" / "convert.py") if p.exists())
 FONTS = next((p for p in (HERE / "fonts", HERE.parent / "window" / "fonts") if p.exists()), HERE)
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "sraka", "destination.txt")
+NO_REAL_SIZE = MEMORY.with_name("no-1-1")   # is there when the 1:1 file is switched off
 
 INK, SOFT, GOLD = "#14161A", "#4A525C", "#F2A900"
 WAITING, WORKING, GOOD, LOOK, BAD = range(5)
@@ -61,6 +62,13 @@ QPushButton:disabled { color: #8A929C; border-color: #C9CFD6; }
 QLineEdit { background: #FFFFFF; border: 1px solid #8A939E; border-radius: 6px; padding: 0 10px; min-height: 42px; selection-background-color: #F2A900; selection-color: #14161A; }
 QLineEdit:focus { border: 2px solid #14161A; padding: 0 9px; min-height: 40px; }
 QLineEdit[wrong="true"] { border: 2px solid #A3231B; padding: 0 9px; min-height: 40px; }
+QCheckBox { spacing: 10px; font-weight: 600; min-height: 26px; }
+QCheckBox:disabled { color: #59616B; }
+QCheckBox::indicator { width: 20px; height: 20px; border: 1px solid #8A939E; border-radius: 4px; background: #FFFFFF; }
+QCheckBox::indicator:checked { background: #14161A; border-color: #14161A; image: url(CHECK); }
+QCheckBox::indicator:disabled { background: #DDE1E6; }
+QCheckBox::indicator:checked:disabled { background: #59616B; border-color: #59616B; }
+QCheckBox::indicator:focus { border: 2px solid #F2A900; }
 QTableView { background: transparent; border: none; outline: none; }
 QHeaderView { background: transparent; border: none; }
 QHeaderView::section { background: transparent; border: none; border-bottom: 1px solid #D3D8DE; padding: 9px 12px; color: #4A525C; font-size: 15px; font-weight: 600; }
@@ -393,6 +401,11 @@ class Window(QWidget):
         where.setSpacing(10)
         where.addWidget(label), where.addWidget(self.target, 1), where.addWidget(self.choose)
 
+        self.real_size = QCheckBox("Also make the 1:1 file (views or model in real size)", objectName="realSize")
+        self.real_size.setFocusPolicy(Qt.TabFocus), self.real_size.setCursor(Qt.PointingHandCursor)
+        self.real_size.setChecked(not NO_REAL_SIZE.exists())
+        self.real_size.toggled.connect(lambda: self.remember())
+
         self.status = QLabel(objectName="status")
         self.status.setStyleSheet("font-weight: 600;"), self.status.setWordWrap(True)
         self.bar = QProgressBar(textVisible=False, maximum=1000)
@@ -408,7 +421,7 @@ class Window(QWidget):
 
         inside = QVBoxLayout()
         inside.setContentsMargins(16, 14, 16, 16), inside.setSpacing(14)
-        inside.addLayout(tools), inside.addWidget(self.frame, 1), inside.addLayout(where), inside.addLayout(below)
+        inside.addLayout(tools), inside.addWidget(self.frame, 1), inside.addLayout(where), inside.addWidget(self.real_size), inside.addLayout(below)
         all_ = QVBoxLayout(self)
         all_.setContentsMargins(0, 0, 0, 0), all_.setSpacing(0)
         all_.addWidget(top), all_.addLayout(inside, 1)
@@ -424,7 +437,7 @@ class Window(QWidget):
         self.pages.setCurrentIndex(some)
         look(self.frame, "state", "over" if self.over else "list" if some else "empty")
         self.clear.setVisible(some and not self.busy)
-        self.target.setReadOnly(self.busy), self.choose.setEnabled(not self.busy)
+        self.target.setReadOnly(self.busy), self.choose.setEnabled(not self.busy), self.real_size.setEnabled(not self.busy)
         self.stop.setVisible(self.busy), self.bar.setVisible(self.busy)
         self.open.setVisible(not self.busy and some and not waiting)
         self.go.setVisible(not self.busy and not (some and not waiting)), self.go.setEnabled(waiting > 0)
@@ -546,6 +559,7 @@ class Window(QWidget):
         try:
             MEMORY.parent.mkdir(parents=True, exist_ok=True)
             MEMORY.write_text(self.target.text().strip(), "utf-8")
+            NO_REAL_SIZE.unlink(missing_ok=True) if self.real_size.isChecked() else NO_REAL_SIZE.touch()
         except OSError:
             pass
 
@@ -557,6 +571,7 @@ class Window(QWidget):
             return
         self.remember()
         self.busy, self.stopping, self.done, self.note, self.to = True, False, 0, None, folder
+        self.with_real_size = self.real_size.isChecked()
         self.next()
 
     def next(self):
@@ -577,7 +592,7 @@ class Window(QWidget):
         r = None
         try:
             with tempfile.TemporaryDirectory(prefix="sraka-", ignore_cleanup_errors=True) as t:
-                p = subprocess.Popen([sys.executable, "-I", "-B", "-X", "utf8", str(ENGINE), "--json", "--to", self.to, d.path], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                p = subprocess.Popen([sys.executable, "-I", "-B", "-X", "utf8", str(ENGINE), "--json", *([] if self.with_real_size else ["--no-1-1"]), "--to", self.to, d.path], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                      start_new_session=True, env={**os.environ, "TMPDIR": t})
                 self.job = p
                 if self.stopping:
@@ -680,7 +695,7 @@ def dress(app):
     for role, color in ((p.ColorRole.Window, "#E9ECEF"), (p.ColorRole.Base, "#FFFFFF"), (p.ColorRole.Text, INK), (p.ColorRole.WindowText, INK), (p.ColorRole.ButtonText, INK), (p.ColorRole.Button, "#F7F8F9"),
                         (p.ColorRole.AlternateBase, "#F7F8F9"), (p.ColorRole.ToolTipBase, "#FFFFFF"), (p.ColorRole.ToolTipText, INK), (p.ColorRole.Highlight, GOLD), (p.ColorRole.HighlightedText, INK)):
         p.setColor(role, QColor(color))
-    app.setPalette(p), app.setStyleSheet(STYLE)
+    app.setPalette(p), app.setStyleSheet(STYLE.replace("CHECK", f'"{HERE / "check.png"}"'))
     app.setWindowIcon(QIcon(str(HERE / "sraka.png")))
 
 

@@ -9,6 +9,7 @@ What you get for every drawing:
   name.dxf        the sheet as it looks on paper
   name_1-1.dxf    in real size [mm]: from Inventor every view, from other programs the model
 A drawing without a sheet gives only name.dxf, in real size.
+If you do not need the second file, switch off "Also make the 1:1 file".
 
 Your drawing is only read, never changed.
 

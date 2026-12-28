@@ -138,7 +138,7 @@ def linux(out):
                 (opt / "cadcraft" / name).write_bytes(t.extractfile(m).read())
     (opt / "cadcraft" / "cadcraft-cli").chmod(0o755)
 
-    for a, b in (("engine/convert.py", "convert.py"), ("linux/window.py", "window.py"), ("linux/sraka.png", "sraka.png")):
+    for a, b in (("engine/convert.py", "convert.py"), ("linux/window.py", "window.py"), ("linux/sraka.png", "sraka.png"), ("linux/check.png", "check.png")):
         shutil.copyfile(HERE / a, opt / b)
     shutil.copytree(HERE / "window" / "fonts", opt / "fonts")
     compiled(lib / "python3.13", opt / "python")

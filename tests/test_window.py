@@ -42,7 +42,7 @@ class Window(unittest.TestCase):
         (cls.src / "opis.txt").write_text("no drawing")
 
     def setUp(self):
-        MEMORY.unlink(missing_ok=True)
+        MEMORY.unlink(missing_ok=True), MEMORY.with_name("no-1-1").unlink(missing_ok=True)
         t = tempfile.TemporaryDirectory(prefix="sraka to ", ignore_cleanup_errors=True)
         self.addCleanup(t.cleanup)
         self.to = Path(t.name, "DXF č")
@@ -148,6 +148,26 @@ class Window(unittest.TestCase):
         self.click("go")
         self.wait(lambda s: s.startswith("Enter the full path"), 5)
         self.shot("5-wrong-folder")
+
+    def test_4b_without_the_second_file(self):
+        sheet = drawings.dwg(drawings.with_sheet(self.to.parent / "b.dxf"), self.to.parent / "b.dwg")
+        self.start(sheet)
+        tick = lambda: self.by("realSize").GetPattern(ui.PatternId.TogglePattern)
+        self.assertEqual(tick().ToggleState, 1)
+        self.set_target(self.to)
+        self.click("go")
+        self.wait(lambda s: s.startswith("Converted"))
+        self.assertEqual(sorted(p.name for p in self.to.iterdir()), ["b.dxf", "b_1-1.dxf"])
+        (self.to / "b_1-1.dxf").unlink()
+        tick().Toggle()
+        self.shot("9-one-file")
+        self.p.kill(), self.p.wait()
+        self.start(sheet)
+        self.assertEqual(tick().ToggleState, 0)      # it is remembered
+        self.set_target(self.to)
+        self.click("go")
+        self.wait(lambda s: s.startswith("Converted"))
+        self.assertEqual([p.name for p in self.to.iterdir()], ["b.dxf"])
 
     def test_5_drag(self):
         self.start()
