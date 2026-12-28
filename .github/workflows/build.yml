@@ -131,7 +131,7 @@ jobs:
           $v = ([xml](Get-Content window/Sraka.csproj)).Project.PropertyGroup[0].Version
           @"
           - **Windows:** download ``SRAKA.zip``, unpack all of it and start ``SRAKA.exe``
-          - **Ubuntu, Debian:** download ``sraka_${v}_amd64.deb`` and install it with ``sudo apt install ./sraka_${v}_amd64.deb``
+          - **Ubuntu:** download ``sraka_${v}_amd64.deb`` and install it with ``sudo apt install ./sraka_${v}_amd64.deb``
 
           How to use it: [README.md](https://github.com/$env:GITHUB_REPOSITORY/blob/v$v/README.md)
           "@ | Set-Content notes.md

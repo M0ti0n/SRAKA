@@ -10,7 +10,7 @@ hatches, with no blocks or Inventor objects.
 **Windows 10 or 11.** Unpack the whole `SRAKA.zip` and start `SRAKA.exe`. If Windows shows a blue warning, click **More info** and **Run anyway**: the program has no
 paid digital signature.
 
-**Ubuntu 24.04 or newer, Debian 13.** Install the `.deb`, then start SRAKA from the menu:
+**Ubuntu 24.04 or newer.** Install the `.deb`, then start SRAKA from the menu:
 
 ```
 sudo apt install ./sraka_0.2.0_amd64.deb

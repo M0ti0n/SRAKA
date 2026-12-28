@@ -1,7 +1,7 @@
 """Puts SRAKA together: the window, Python and CADCraft.
 
     python package.py windows <SRAKA.exe> <folder for the result>      SRAKA.zip, a folder that needs no installation
-    python package.py linux <folder for the result>                    sraka_<version>_amd64.deb, for Ubuntu and Debian (needs dpkg-deb)
+    python package.py linux <folder for the result>                    sraka_<version>_amd64.deb, for Ubuntu (needs dpkg-deb)
 
 Both need Python 3.13; the first runs on Windows and on Linux.
 
