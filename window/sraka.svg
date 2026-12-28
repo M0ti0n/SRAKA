@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="SRAKA">
+<rect width="400" height="400" rx="88" fill="#FCFCFB"/>
+<path d="M208 250V318M240 246V318" stroke="#F2A900" stroke-width="12" stroke-linecap="round"/>
+<path d="M156 324H312" stroke="#0B0B0B" stroke-width="15" stroke-linecap="round"/>
+<path d="M290 82L344 106L290 122Z" fill="#0B0B0B" stroke="#0B0B0B" stroke-width="6" stroke-linejoin="round"/>
+<path d="M300 106C298 72 268 54 238 60C204 68 194 98 184 126C170 156 150 178 126 204L42 332C36 342 46 352 56 344L168 258C196 270 238 266 264 242C292 214 304 162 300 106Z" fill="#0B0B0B"/>
+<path d="M284 158C286 204 260 244 210 250C196 246 194 234 204 226C232 210 250 192 258 164C262 150 282 146 284 158Z" fill="#FCFCFB"/>
+<path d="M192 146C216 156 222 178 200 202C180 214 160 210 152 202C172 186 184 168 192 146Z" fill="#FCFCFB"/>
+<circle cx="262" cy="96" r="12" fill="#F2A900"/><circle cx="262" cy="96" r="6" fill="#0B0B0B"/>
+<circle cx="346" cy="132" r="19" fill="none" stroke="#F2A900" stroke-width="11"/>
+</svg>

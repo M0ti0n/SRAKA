@@ -1,0 +1,88 @@
+name: build
+
+# A push builds SRAKA, tests it on Windows and keeps the ZIP and the pictures of the window with the run.
+# Started by hand on main it does the same and then publishes a release: only after the owner's "go".
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Mark it as a pre-release (for trying out)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: 1
+      PYTHONUNBUFFERED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+      - name: The window
+        run: dotnet build window -c Release -o built
+      - name: Everything in one folder
+        run: python package.py built/SRAKA.exe out
+      - name: Test the converter
+        run: |
+          python -m pip install --quiet --no-deps -r engine/requirements.txt
+          python -m pip install --quiet -r tests/requirements.txt
+          $env:CADCRAFT_CLI = "$PWD\out\SRAKA\program\cadcraft\cadcraft-cli.exe"
+          python tests/test_convert.py
+      - name: Unpack the ZIP, as a person would
+        run: Expand-Archive out/SRAKA.zip unpacked
+      - name: Test the window
+        run: python tests/test_window.py unpacked/SRAKA
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures
+          path: shots/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SRAKA
+          path: |
+            out/SRAKA.zip
+            out/SRAKA.zip.sha256
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: SRAKA, path: out }
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $v = ([xml](Get-Content window/Sraka.csproj)).Project.PropertyGroup[0].Version
+          @"
+          Prenesi ``SRAKA.zip``, ga razpakiraj in zaženi ``SRAKA.exe``. Navodila: [NAVODILA.md](https://github.com/$env:GITHUB_REPOSITORY/blob/v$v/NAVODILA.md)
+
+          Prstni odtis (SHA-256): ``$((Get-Content out/SRAKA.zip.sha256).Split(' ')[0])``
+          "@ | Set-Content notes.md
+          gh release create "v$v" out/SRAKA.zip out/SRAKA.zip.sha256 --target $env:GITHUB_SHA --title "SRAKA $v" --notes-file notes.md "--prerelease=$env:PRERELEASE"
+          if ($LASTEXITCODE) { exit 1 }

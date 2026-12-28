@@ -1,0 +1,8 @@
+bin/
+obj/
+out/
+built/
+cache/
+shots/
+unpacked/
+__pycache__/
