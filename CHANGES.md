@@ -1,5 +1,9 @@
 # Changes
 
+## Next
+
+- the icon in the top bar is 36 px, as in the other apps; the bar stays 46 px high
+
 ## 0.2.0
 
 - a version for Linux: a `.deb` with the same window, and the command `sraka --to` for servers

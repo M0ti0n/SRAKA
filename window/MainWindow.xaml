@@ -177,7 +177,7 @@
     <Grid.RowDefinitions><RowDefinition Height="46" /><RowDefinition /></Grid.RowDefinitions>
 
     <DockPanel Background="#14161A">
-      <Viewbox DockPanel.Dock="Left" Width="30" Height="30" Margin="12,0,0,0">
+      <Viewbox DockPanel.Dock="Left" Width="36" Height="36" Margin="12,0,0,0">
         <Canvas Width="400" Height="400">
           <Rectangle Width="400" Height="400" RadiusX="88" RadiusY="88" Fill="#FCFCFB" />
           <Path Data="M208,250 L208,318 M240,246 L240,318" Stroke="#F2A900" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />

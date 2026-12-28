@@ -350,8 +350,8 @@ class Window(QWidget):
         icon, title, tagline = QLabel(), QLabel("SRAKA"), QLabel("DWG to plain DXF", objectName="tagline")
         picture = QPixmap(str(HERE / "sraka.png"))
         if not picture.isNull():
-            icon.setPixmap(picture.scaled(QSize(30, 30) * self.devicePixelRatio(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
-            icon.setFixedSize(30, 30), icon.setScaledContents(True)
+            icon.setPixmap(picture.scaled(QSize(36, 36) * self.devicePixelRatio(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            icon.setFixedSize(36, 36), icon.setScaledContents(True)
         title.setStyleSheet("font-size: 20px; font-weight: 700;")
         top = QWidget(objectName="top")
         top.setAttribute(Qt.WA_StyledBackground), top.setFixedHeight(46)
