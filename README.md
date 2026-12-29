@@ -5,7 +5,7 @@
 A small program for Windows and Linux that turns DWG drawings, from Autodesk Inventor or any other program, into plain DXF: only lines, arcs, circles, texts and
 hatches, with no blocks or Inventor objects.
 
-![SRAKA](SRAKA image.jpg)
+![SRAKA](SRAKA image.png)
 
 ## Install
 
