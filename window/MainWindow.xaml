@@ -108,25 +108,22 @@
       </Setter>
     </Style>
 
-    <Style x:Key="Tick" TargetType="CheckBox">
-      <Setter Property="FontWeight" Value="SemiBold" />
+    <Style x:Key="Choice" TargetType="RadioButton">
+      <Setter Property="Margin" Value="22,0,0,0" />
       <Setter Property="Foreground" Value="{StaticResource Ink}" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="CheckBox">
+          <ControlTemplate TargetType="RadioButton">
             <StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="26">
-              <Border x:Name="b" Width="22" Height="22" CornerRadius="4" Background="#FFFFFF" BorderBrush="#8A939E" BorderThickness="1" VerticalAlignment="Center">
-                <Path x:Name="v" Data="M4.5,10.5 L8.5,14.5 L15.5,6" Stroke="#FFFFFF" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden" />
-              </Border>
-              <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False" />
+              <Ellipse x:Name="c" Width="20" Height="20" Fill="#FFFFFF" Stroke="#8A939E" StrokeThickness="1" VerticalAlignment="Center" />
+              <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False" />
             </StackPanel>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="b" Property="Background" Value="#14161A" />
-                <Setter TargetName="b" Property="BorderBrush" Value="#14161A" />
-                <Setter TargetName="v" Property="Visibility" Value="Visible" />
+                <Setter TargetName="c" Property="Stroke" Value="#14161A" />
+                <Setter TargetName="c" Property="StrokeThickness" Value="6" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55" /></Trigger>
             </ControlTemplate.Triggers>
@@ -291,7 +288,12 @@
         </Border>
       </DockPanel>
 
-      <CheckBox x:Name="realSize" Grid.Row="3" Style="{StaticResource Tick}" Margin="0,14,0,0" HorizontalAlignment="Left" Content="Also make the 1:1 file (views or model in real size)" />
+      <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,14,0,0">
+        <TextBlock Text="Views or model 1:1" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <RadioButton x:Name="separate" GroupName="realSize" Style="{StaticResource Choice}" Content="Separate file" />
+        <RadioButton x:Name="same" GroupName="realSize" Style="{StaticResource Choice}" Content="Same file, beside the sheet" />
+        <RadioButton x:Name="none" GroupName="realSize" Style="{StaticResource Choice}" Content="None" />
+      </StackPanel>
 
       <DockPanel Grid.Row="4" Margin="0,14,0,0">
         <Grid DockPanel.Dock="Right" Margin="20,0,0,0">

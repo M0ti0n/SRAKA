@@ -78,15 +78,49 @@ class Convert(unittest.TestCase):
 
     def test_without_the_second_file(self):
         for made in (drawings.inventor(self.at / "x.dxf", says=900), drawings.with_sheet(self.at / "y.dxf")):
-            r = convert.result(made, self.to, False)
+            r = convert.result(made, self.to, "none")
             self.assertEqual((r["ok"], r["files"], r["made"], r["short"]), (True, [made.name], ["sheet"], []))
         self.assertEqual(len(list(self.to.iterdir())), 2)
         self.good(self.at / "x.dxf")
         old = (self.to / "x_1-1.dxf").read_bytes()
-        convert.result(self.at / "x.dxf", self.to, False)      # one from before stays
+        convert.result(self.at / "x.dxf", self.to, "none")      # one from before stays
         self.assertEqual((self.to / "x_1-1.dxf").read_bytes(), old)
-        r = convert.result(drawings.plain(self.at / "z.dxf"), self.to, False)      # only in the model: that is the first file
+        r = convert.result(drawings.plain(self.at / "z.dxf"), self.to, "none")      # only in the model: that is the first file
         self.assertEqual((r["files"], r["made"]), (["z.dxf"], ["model"]))
+
+    def test_in_the_same_file(self):
+        for src, what, title in ((drawings.inventor(self.at / "x.dxf"), "views", "VIEWS 1:1"), (drawings.with_sheet(self.at / "y.dxf"), "model", "MODEL 1:1")):
+            r = convert.result(src, self.to, "same")
+            self.assertEqual((r["ok"], r["files"], r["made"]), (True, [src.name], ["sheet", what]), r)
+            doc, *_ = self.size(src.name)
+            msp = doc.modelspace()
+            t = next(e for e in msp.query("MTEXT") if e.text == title)
+            left = [e for e in msp.query("CIRCLE") if e.dxf.center.x < t.dxf.insert.x]
+            right = [e for e in msp.query("CIRCLE") if e.dxf.center.x > t.dxf.insert.x]
+            self.assertEqual(sorted(round(e.dxf.radius, 2) for e in right if e.dxf.layer == "0"), [25, 50] if what == "views" else [6, 6, 20])
+            self.assertEqual(max(round(e.dxf.radius, 2) for e in left), 25 if what == "views" else 4)
+            sheet = bbox.extents(e for e in msp if bbox.extents([e]).extmax.x < t.dxf.insert.x)
+            self.assertLess(sheet.extmax.x + 90, t.dxf.insert.x)      # nothing lies on the sheet
+        r = convert.result(drawings.plain(self.at / "z.dxf"), self.to, "same")
+        self.assertEqual((r["files"], r["made"]), (["z.dxf"], ["model"]))
+
+    def test_names_of_small_views_do_not_touch(self):
+        self.good(drawings.inventor(self.at / "x.dxf", names=("LONG NAME OF A VERY SMALL PART WITH ITS SIZE 50x50x5 x1320", "SECOND"), small=True))
+        a, b = ezdxf.readfile(self.to / "x_1-1.dxf").modelspace().query("MTEXT")
+        end = a.dxf.insert.x + len(a.text) * a.dxf.char_height * 0.7
+        self.assertTrue(b.dxf.insert.x > end or b.dxf.insert.y < a.dxf.insert.y - 2 * a.dxf.char_height)      # beside it with room, or below
+
+    def test_break_marks_are_said(self):
+        r = self.good(drawings.inventor(self.at / "x.dxf", marks=True))      # the dimension says nothing wrong, the two zigzag lines do
+        self.assertEqual(r["short"], ["PLATE"])
+
+    def test_what_hangs_on_an_object_twice(self):
+        doc = ezdxf.readfile(drawings.plain(self.at / "a.dxf"))
+        b = doc.blocks.new("B")
+        b.add_line((0, 0), (10, 0)).new_extension_dict().add_xrecord("DATA")
+        doc.modelspace().add_blockref("B", (0, 0)), doc.modelspace().add_blockref("B", (50, 0))
+        doc.saveas(self.at / "a.dxf")
+        self.good(self.at / "a.dxf")
 
     def test_missing_xref_is_said(self):
         doc = ezdxf.readfile(drawings.plain(self.at / "a.dxf"))

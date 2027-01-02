@@ -20,13 +20,13 @@ namespace Sraka
         public static bool Complete { get { return File.Exists(Python) && File.Exists(Script); } }
 
         /// <summary>Gives what the converter said, or null when it was stopped.</summary>
-        public static async Task<IDictionary<string, object>> Convert(string drawing, string folder, bool realSize, CancellationToken stop)
+        public static async Task<IDictionary<string, object>> Convert(string drawing, string folder, string realSize, CancellationToken stop)
         {
             string temp = Path.Combine(Path.GetTempPath(), "sraka-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try
             {
-                var info = new ProcessStartInfo(Python, string.Join(" ", new[] { "-I", "-B", "-X", "utf8", Script, "--json", realSize ? null : "--no-1-1", "--to", folder, drawing }.Where(a => a != null).Select(Quoted)))
+                var info = new ProcessStartInfo(Python, string.Join(" ", new[] { "-I", "-B", "-X", "utf8", Script, "--json", "--real-size", realSize, "--to", folder, drawing }.Select(Quoted)))
                 {
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
                     StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = Program

@@ -42,7 +42,7 @@ class Window(unittest.TestCase):
         (cls.src / "opis.txt").write_text("no drawing")
 
     def setUp(self):
-        MEMORY.unlink(missing_ok=True), MEMORY.with_name("no-1-1").unlink(missing_ok=True)
+        MEMORY.unlink(missing_ok=True), MEMORY.with_name("1-1.txt").unlink(missing_ok=True)
         t = tempfile.TemporaryDirectory(prefix="sraka to ", ignore_cleanup_errors=True)
         self.addCleanup(t.cleanup)
         self.to = Path(t.name, "DXF č")
@@ -149,25 +149,23 @@ class Window(unittest.TestCase):
         self.wait(lambda s: s.startswith("Enter the full path"), 5)
         self.shot("5-wrong-folder")
 
-    def test_4b_without_the_second_file(self):
+    def test_4b_real_size(self):
         sheet = drawings.dwg(drawings.with_sheet(self.to.parent / "b.dxf"), self.to.parent / "b.dwg")
-        self.start(sheet)
-        tick = lambda: self.by("realSize").GetPattern(ui.PatternId.TogglePattern)
-        self.assertEqual(tick().ToggleState, 1)
-        self.set_target(self.to)
-        self.click("go")
-        self.wait(lambda s: s.startswith("Converted"))
-        self.assertEqual(sorted(p.name for p in self.to.iterdir()), ["b.dxf", "b_1-1.dxf"])
-        (self.to / "b_1-1.dxf").unlink()
-        tick().Toggle()
-        self.shot("9-one-file")
-        self.p.kill(), self.p.wait()
-        self.start(sheet)
-        self.assertEqual(tick().ToggleState, 0)      # it is remembered
-        self.set_target(self.to)
-        self.click("go")
-        self.wait(lambda s: s.startswith("Converted"))
-        self.assertEqual([p.name for p in self.to.iterdir()], ["b.dxf"])
+        chosen = lambda: [n for n in ("separate", "same", "none") if self.by(n).GetPattern(ui.PatternId.SelectionItemPattern).IsSelected]
+        before = "separate"
+        for how, files, more in (("separate", ["b.dxf", "b_1-1.dxf"], "2 files: sheet and model 1:1"), ("same", ["b.dxf"], "1 file: sheet and model 1:1"), ("none", ["b.dxf"], "1 file: sheet")):
+            self.start(sheet)
+            self.assertEqual(chosen(), [before])      # it is remembered
+            self.by(how).GetPattern(ui.PatternId.SelectionItemPattern).Select()
+            self.assertEqual(chosen(), [how])
+            self.set_target(self.to / how)
+            self.click("go")
+            self.wait(lambda s: s.startswith("Converted"))
+            self.assertEqual(sorted(p.name for p in (self.to / how).iterdir()), files)
+            self.assertEqual(self.rows(), ["b.dwg, Converted, " + more])
+            self.shot("9-" + how)
+            self.p.kill(), self.p.wait()
+            before = how
 
     def test_5_drag(self):
         self.start()

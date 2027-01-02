@@ -57,7 +57,7 @@ namespace Sraka
             string more = cut.Count == 1 ? "A view with a piece left out is too short"
                 : cut.Count > 1 ? "Views with a piece left out are too short"
                 : lost.Count > 0 || unread > 0 || homeless > 0 ? "Some objects are missing"
-                : files.Count > 1 ? "2 files: sheet and " + made[1] + " 1:1" : made[0] == "model" ? "1 file: model 1:1" : "1 file: sheet";
+                : made.Count > 1 ? (files.Count > 1 ? "2 files" : "1 file") + ": sheet and " + made[1] + " 1:1" : made[0] == "model" ? "1 file: model 1:1" : "1 file: sheet";
             Set(cut.Count > 0 || lost.Count > 0 || unread > 0 || homeless > 0 ? State.Look : State.Good, more, string.Join("\n", tip));
         }
 

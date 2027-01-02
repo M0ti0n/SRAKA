@@ -22,17 +22,23 @@ def arrow(block, tip, way):
     h.paths.add_polyline_path([(x, y), (x - way * 3, y + 0.5), (x - way * 3, y - 0.5)], is_closed=True)
 
 
-def inventor(path, says=400, spline=False):
+def inventor(path, says=400, spline=False, marks=False, names=("PLATE", "DISC"), small=False):
     """Two views in one place: a plate 400 x 200 with a hole of 50, and a round part of 100. `says` is what the dimension under the plate says."""
     doc = ezdxf.new("R2018", setup=True)
     doc.units = ezdxf.units.MM
-    plate, disc = doc.blocks.new("PLATE"), doc.blocks.new("DISC")
-    plate.add_lwpolyline([(-200, -100), (200, -100), (200, 100), (-200, 100)], close=True)
-    plate.add_circle((50, 0), 25)
+    plate, disc = doc.blocks.new(names[0]), doc.blocks.new(names[1])
+    if small:
+        plate.add_lwpolyline([(-5, -5), (5, -5), (5, 5), (-5, 5)], close=True)
+    else:
+        plate.add_lwpolyline([(-200, -100), (200, -100), (200, 100), (-200, 100)], close=True)
+        plate.add_circle((50, 0), 25)
+    if marks:      # as Inventor draws a piece that is left out
+        for x in (-60, -40):
+            plate.add_lwpolyline([(x, -110), (x, -8), (x + 6, -5), (x - 6, 5), (x, 8), (x, 110)])
     disc.add_circle((0, 0), 50)
     if spline:
         disc.add_spline([(-20, 0), (0, 10), (20, 0)])
-    for name, part in (("X_Sheet_VIEW1", "PLATE"), ("X_Sheet_VIEW2", "DISC")):
+    for name, part in (("X_Sheet_VIEW1", names[0]), ("X_Sheet_VIEW2", names[1])):
         doc.blocks.new(name).add_blockref(part, (0, 0))
     lay = doc.layout("Layout1")
     lay.page_setup(size=(420, 297), margins=(0, 0, 0, 0), units="mm")

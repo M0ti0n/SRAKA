@@ -14,14 +14,15 @@ from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QRect, QRectF, QSize, QStandardPaths, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontDatabase, QFontMetrics, QIcon, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QProgressBar, QPushButton,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QProgressBar, QPushButton, QRadioButton,
                                QStackedLayout, QStyle, QStyledItemDelegate, QTableView, QToolTip, QVBoxLayout, QWidget)
 
 HERE = Path(__file__).resolve().parent
 ENGINE = next(p for p in (HERE / "convert.py", HERE.parent / "engine" / "convert.py") if p.exists())
 FONTS = next((p for p in (HERE / "fonts", HERE.parent / "window" / "fonts") if p.exists()), HERE)
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "sraka", "destination.txt")
-NO_REAL_SIZE = MEMORY.with_name("no-1-1")   # is there when the 1:1 file is switched off
+REAL_SIZE = MEMORY.with_name("1-1.txt")   # separate, same or none
+CHOICES = ("separate", "Separate file"), ("same", "Same file, beside the sheet"), ("none", "None")
 
 INK, SOFT, GOLD = "#14161A", "#4A525C", "#F2A900"
 WAITING, WORKING, GOOD, LOOK, BAD = range(5)
@@ -62,13 +63,12 @@ QPushButton:disabled { color: #8A929C; border-color: #C9CFD6; }
 QLineEdit { background: #FFFFFF; border: 1px solid #8A939E; border-radius: 6px; padding: 0 10px; min-height: 42px; selection-background-color: #F2A900; selection-color: #14161A; }
 QLineEdit:focus { border: 2px solid #14161A; padding: 0 9px; min-height: 40px; }
 QLineEdit[wrong="true"] { border: 2px solid #A3231B; padding: 0 9px; min-height: 40px; }
-QCheckBox { spacing: 10px; font-weight: 600; min-height: 26px; }
-QCheckBox:disabled { color: #59616B; }
-QCheckBox::indicator { width: 20px; height: 20px; border: 1px solid #8A939E; border-radius: 4px; background: #FFFFFF; }
-QCheckBox::indicator:checked { background: #14161A; border-color: #14161A; image: url(CHECK); }
-QCheckBox::indicator:disabled { background: #DDE1E6; }
-QCheckBox::indicator:checked:disabled { background: #59616B; border-color: #59616B; }
-QCheckBox::indicator:focus { border: 2px solid #F2A900; }
+QRadioButton { spacing: 8px; min-height: 26px; }
+QRadioButton:disabled { color: #59616B; }
+QRadioButton::indicator { width: 18px; height: 18px; border: 1px solid #8A939E; border-radius: 10px; background: #FFFFFF; }
+QRadioButton::indicator:checked { border: 6px solid #14161A; width: 8px; height: 8px; }
+QRadioButton::indicator:checked:disabled { border-color: #59616B; }
+QRadioButton::indicator:focus { border-color: #F2A900; }
 QTableView { background: transparent; border: none; outline: none; }
 QHeaderView { background: transparent; border: none; }
 QHeaderView::section { background: transparent; border: none; border-bottom: 1px solid #D3D8DE; padding: 9px 12px; color: #4A525C; font-size: 15px; font-weight: 600; }
@@ -147,7 +147,7 @@ class Drawing:
             tip.append(f"Views that are on no sheet: {homeless}")
         more = ("A view with a piece left out is too short" if len(short) == 1 else "Views with a piece left out are too short" if short
                 else "Some objects are missing" if lost or unread or homeless
-                else f"2 files: sheet and {made[1]} 1:1" if len(made) > 1 else "1 file: model 1:1" if made == ["model"] else "1 file: sheet")
+                else f"{number(len(r['files']), 'file', 'files')}: sheet and {made[1]} 1:1" if len(made) > 1 else "1 file: model 1:1" if made == ["model"] else "1 file: sheet")
         self.set(LOOK if short or lost or unread or homeless else GOOD, more, "\n".join(tip))
 
 
@@ -401,10 +401,17 @@ class Window(QWidget):
         where.setSpacing(10)
         where.addWidget(label), where.addWidget(self.target, 1), where.addWidget(self.choose)
 
-        self.real_size = QCheckBox("Also make the 1:1 file (views or model in real size)", objectName="realSize")
-        self.real_size.setFocusPolicy(Qt.TabFocus), self.real_size.setCursor(Qt.PointingHandCursor)
-        self.real_size.setChecked(not NO_REAL_SIZE.exists())
-        self.real_size.toggled.connect(lambda: self.remember())
+        real = QLabel("Views or model 1:1")
+        real.setStyleSheet("font-weight: 600;")
+        self.real_size, now = {}, remembered_real_size()
+        group, how = QButtonGroup(self), QHBoxLayout()
+        how.setSpacing(22), how.addWidget(real)
+        for key, words in CHOICES:
+            b = self.real_size[key] = QRadioButton(words, objectName="realSize-" + key)
+            b.setFocusPolicy(Qt.TabFocus), b.setCursor(Qt.PointingHandCursor), b.setChecked(key == now), b.setAccessibleDescription(real.text())
+            group.addButton(b), how.addWidget(b)
+            b.toggled.connect(lambda on: on and self.remember())
+        how.addStretch()
 
         self.status = QLabel(objectName="status")
         self.status.setStyleSheet("font-weight: 600;"), self.status.setWordWrap(True)
@@ -421,7 +428,7 @@ class Window(QWidget):
 
         inside = QVBoxLayout()
         inside.setContentsMargins(16, 14, 16, 16), inside.setSpacing(14)
-        inside.addLayout(tools), inside.addWidget(self.frame, 1), inside.addLayout(where), inside.addWidget(self.real_size), inside.addLayout(below)
+        inside.addLayout(tools), inside.addWidget(self.frame, 1), inside.addLayout(where), inside.addLayout(how), inside.addLayout(below)
         all_ = QVBoxLayout(self)
         all_.setContentsMargins(0, 0, 0, 0), all_.setSpacing(0)
         all_.addWidget(top), all_.addLayout(inside, 1)
@@ -437,7 +444,9 @@ class Window(QWidget):
         self.pages.setCurrentIndex(some)
         look(self.frame, "state", "over" if self.over else "list" if some else "empty")
         self.clear.setVisible(some and not self.busy)
-        self.target.setReadOnly(self.busy), self.choose.setEnabled(not self.busy), self.real_size.setEnabled(not self.busy)
+        self.target.setReadOnly(self.busy), self.choose.setEnabled(not self.busy)
+        for b in self.real_size.values():
+            b.setEnabled(not self.busy)
         self.stop.setVisible(self.busy), self.bar.setVisible(self.busy)
         self.open.setVisible(not self.busy and some and not waiting)
         self.go.setVisible(not self.busy and not (some and not waiting)), self.go.setEnabled(waiting > 0)
@@ -555,11 +564,14 @@ class Window(QWidget):
         elif s:
             QDesktopServices.openUrl(QUrl.fromLocalFile(s))
 
+    def chosen(self):
+        return next(k for k, b in self.real_size.items() if b.isChecked())
+
     def remember(self):
         try:
             MEMORY.parent.mkdir(parents=True, exist_ok=True)
             MEMORY.write_text(self.target.text().strip(), "utf-8")
-            NO_REAL_SIZE.unlink(missing_ok=True) if self.real_size.isChecked() else NO_REAL_SIZE.touch()
+            REAL_SIZE.write_text(self.chosen(), "utf-8")
         except OSError:
             pass
 
@@ -571,7 +583,7 @@ class Window(QWidget):
             return
         self.remember()
         self.busy, self.stopping, self.done, self.note, self.to = True, False, 0, None, folder
-        self.with_real_size = self.real_size.isChecked()
+        self.how = self.chosen()
         self.next()
 
     def next(self):
@@ -592,7 +604,7 @@ class Window(QWidget):
         r = None
         try:
             with tempfile.TemporaryDirectory(prefix="sraka-", ignore_cleanup_errors=True) as t:
-                p = subprocess.Popen([sys.executable, "-I", "-B", "-X", "utf8", str(ENGINE), "--json", *([] if self.with_real_size else ["--no-1-1"]), "--to", self.to, d.path], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                p = subprocess.Popen([sys.executable, "-I", "-B", "-X", "utf8", str(ENGINE), "--json", "--real-size", self.how, "--to", self.to, d.path], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                      start_new_session=True, env={**os.environ, "TMPDIR": t})
                 self.job = p
                 if self.stopping:
@@ -654,6 +666,16 @@ def remembered():
     return os.path.join(QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation) or str(Path.home()), "SRAKA")
 
 
+def remembered_real_size():
+    try:
+        s = REAL_SIZE.read_text("utf-8").strip()
+        if s in dict(CHOICES):
+            return s
+    except OSError:
+        pass
+    return "none" if REAL_SIZE.with_name("no-1-1").exists() else "separate"   # the file of 0.2.2
+
+
 def drawn(what, size):
     """The small pictures, drawn so that they are sharp on every screen."""
     lines = {"file": [[(5, 2), (11.5, 2), (15.5, 6), (15.5, 17), (5, 17), (5, 2)], [(10.25, 8), (10.25, 14)], [(7.25, 11), (13.25, 11)]],
@@ -695,7 +717,7 @@ def dress(app):
     for role, color in ((p.ColorRole.Window, "#E9ECEF"), (p.ColorRole.Base, "#FFFFFF"), (p.ColorRole.Text, INK), (p.ColorRole.WindowText, INK), (p.ColorRole.ButtonText, INK), (p.ColorRole.Button, "#F7F8F9"),
                         (p.ColorRole.AlternateBase, "#F7F8F9"), (p.ColorRole.ToolTipBase, "#FFFFFF"), (p.ColorRole.ToolTipText, INK), (p.ColorRole.Highlight, GOLD), (p.ColorRole.HighlightedText, INK)):
         p.setColor(role, QColor(color))
-    app.setPalette(p), app.setStyleSheet(STYLE.replace("CHECK", f'"{HERE / "check.png"}"'))
+    app.setPalette(p), app.setStyleSheet(STYLE)
     app.setWindowIcon(QIcon(str(HERE / "sraka.png")))
 
 

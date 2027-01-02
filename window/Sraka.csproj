@@ -6,7 +6,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>SRAKA</AssemblyName>
     <RootNamespace>Sraka</RootNamespace>
-    <Version>0.2.2</Version>
+    <Version>0.2.3</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>SRAKA</Product>
     <AssemblyTitle>SRAKA, DWG to plain DXF</AssemblyTitle>

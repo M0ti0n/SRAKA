@@ -63,7 +63,7 @@ class Window(unittest.TestCase):
         (cls.src / "notes.txt").write_text("no drawing")
 
     def setUp(self):
-        window.MEMORY.unlink(missing_ok=True), window.NO_REAL_SIZE.unlink(missing_ok=True)
+        window.MEMORY.unlink(missing_ok=True), window.REAL_SIZE.unlink(missing_ok=True)
         t = tempfile.TemporaryDirectory(prefix="sraka-to ")
         self.addCleanup(t.cleanup)
         self.to = Path(t.name, "DXF č")
@@ -151,20 +151,26 @@ class Window(unittest.TestCase):
         self.assertTrue(self.w.status.text().startswith("Enter the full path"))
         self.shot("5-wrong-folder")
 
-    def test_4b_without_the_second_file(self):
-        self.assertTrue(self.w.real_size.isChecked())
-        self.w.real_size.click()
-        self.shot("7-one-file")
-        again = window.Window()      # it is remembered
-        self.assertFalse(again.real_size.isChecked())
-        again.close()
+    def test_4b_real_size(self):
+        self.assertEqual(self.w.chosen(), "separate")
         self.w.add([str(self.src / "1700-10-01 OHIŠJE.dwg")])
         self.wait(lambda s: s == "1 drawing on the list")
-        self.w.target.setText(str(self.to))
-        self.click(self.w.go)
-        self.wait(lambda s: s.startswith("Converted"))
-        self.assertEqual([p.name for p in self.to.iterdir()], ["1700-10-01 OHIŠJE.dxf"])
-        self.assertEqual(self.w.model.all[0].more, "1 file: sheet")
+        for how, more in (("same", "1 file: sheet and model 1:1"), ("none", "1 file: sheet")):
+            press(self.w.real_size[how], self.w.real_size[how].rect().center())
+            again = window.Window()      # it is remembered
+            self.assertEqual(again.chosen(), how)
+            again.close()
+            self.w.target.setText(str(self.to / how))
+            self.click(self.w.go)
+            self.wait(lambda s: s.startswith("Converted"))
+            self.assertEqual([p.name for p in (self.to / how).iterdir()], ["1700-10-01 OHIŠJE.dxf"])
+            self.assertEqual(self.w.model.all[0].more, more)
+            self.shot("7-" + how)
+            self.w.add([str(self.src / "1700-10-01 OHIŠJE.dwg")])
+            self.wait(lambda s: s == "1 drawing on the list")
+        window.REAL_SIZE.unlink(), window.REAL_SIZE.with_name("no-1-1").touch()      # what 0.2.2 left
+        self.addCleanup(window.REAL_SIZE.with_name("no-1-1").unlink)
+        self.assertEqual(window.remembered_real_size(), "none")
 
     def test_5_drag(self):
         self.w.move(250, 60)

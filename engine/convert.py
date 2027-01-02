@@ -1,13 +1,14 @@
 """DWG (also from Inventor) -> plain DXF. The part of SRAKA that converts; it knows nothing of the window.
 
-    convert.py --to <folder> [--no-1-1] [--json] <drawing.dwg | folder> ...
+    convert.py --to <folder> [--real-size separate|same|none] [--json] <drawing.dwg | folder> ...
 
 For every drawing, in the folder that was named:
     <name>.dxf       the sheet as it looks on paper [mm on paper], several sheets side by side
     <name>_1-1.dxf   from Inventor: every view in real size [mm], side by side, with its name on the layer VIEW_NAME
                      from any other program: the model in real size
 A drawing that is only in the model, without a sheet, gives one file, <name>.dxf, in real size.
-With --no-1-1 the second file is not made. One from an earlier run stays as it is.
+With --real-size same, what would be in the second file lies in the first one, to the right of the sheet; with none (or --no-1-1) it is not made.
+A second file from an earlier run then stays as it is.
 Both hold only lines, arcs, circles, ellipses, splines, texts and hatches in the model: no blocks, windows or Inventor objects.
 The DWG is only read. It is opened with cadcraft-cli (CADCraft, MIT / Apache-2.0).
 
@@ -227,6 +228,25 @@ def said(doc, lay):
     return out
 
 
+def break_marks(doc, view):
+    """Where a piece is left out, Inventor draws the same line twice beside each other: straight, a zigzag in the middle, straight again."""
+    seen = []
+    for e in doc.blocks.get(view.dxf.name, ()):
+        if e.dxftype() == "INSERT":
+            if break_marks(doc, e):
+                return True
+        elif e.dxftype() == "LWPOLYLINE" and len(e) == 6 and not e.closed:
+            p = [(float(q[0]), float(q[1])) for q in e]
+            size = math.dist(p[0], p[5])
+            off = [abs((p[5][0] - p[0][0]) * (q[1] - p[0][1]) - (p[5][1] - p[0][1]) * (q[0] - p[0][0])) / (size or 1) for q in p]
+            if size > 0 and max(off[1], off[4]) < size * 1e-4 and min(off[2], off[3]) > size * 1e-3:
+                shape = [(q[0] - p[0][0], q[1] - p[0][1]) for q in p]
+                if any(all(math.dist(a, b) < size * 1e-3 for a, b in zip(shape, s)) for s in seen):
+                    return True
+                seen.append(shape)
+    return False
+
+
 def broken(windows, dims):
     out = []
     for a, b, size in dims:
@@ -428,7 +448,8 @@ def write(doc, ents, dst, lost, key, helpers):
             e.dxf.layer = "0"
         for k in ("material_handle", "visualstyle_handle", "plotstyle_handle", "owner", "handle", "paperspace"):
             e.dxf.discard(k)
-        e.discard_extension_dict(), e.discard_xdata("ACAD") if e.has_xdata("ACAD") else None
+        e.extension_dict = None   # not discard_extension_dict(): copies of one object share what is in it, and it can be thrown away only once
+        e.discard_xdata("ACAD") if e.has_xdata("ACAD") else None
         e.reactors = None
         try:
             c = e.copy()
@@ -464,16 +485,26 @@ def beside(groups, lost, wide=None):
                 continue
             b = (e.extmin.x, e.extmin.y, e.extmax.x, e.extmax.y)
         w, h = b[2] - b[0], b[3] - b[1]
-        gap, tall = max(30.0, w * 0.05), 0.0
-        if wide and x and x + w > wide:
+        gap, tall = max(30.0, w * 0.05), min(60.0, max(8.0, max(w, h) * 0.03)) if name else 0.0
+        room = max(w, len(name) * tall * 0.75)   # the name of a small view is longer than the view
+        if wide and x and x + room > wide:
             x, y, high = 0.0, y - high, 0.0
         if name:
-            tall = min(60.0, max(8.0, max(w, h) * 0.03))
             out.append(MText.new(dxfattribs={"layer": "VIEW_NAME", "insert": (x, y - h - tall * 0.8), "char_height": tall}))
             out[-1].text = name
         out += moved(ents, Matrix44.translate(x - b[0], y - b[3], 0), lost)
-        x, high = x + w + gap, max(high, h + tall * 3 + 50)
+        x, high = x + room + gap, max(high, h + tall * 3 + 50)
     return out
+
+
+def to_the_right(first, second, title, lost):
+    """`second` to the right of `first`, with a title: one is on paper and the other in real size, and nobody should measure in the wrong one."""
+    from ezdxf.entities import MText
+    a, b = bbox.extents(first, fast=True), bbox.extents(second, fast=True)
+    x, tall = a.extmax.x + max(100.0, a.size.x * 0.25) - b.extmin.x, min(100.0, max(10.0, max(b.size.x, b.size.y) * 0.02))
+    t = MText.new(dxfattribs={"layer": "VIEW_NAME", "insert": (x + b.extmin.x, a.extmax.y + tall * 2), "char_height": tall})
+    t.text = title
+    return [t, *moved(second, Matrix44.translate(x, a.extmax.y - b.extmax.y, 0), lost)]
 
 
 def name_of(doc, view):
@@ -503,13 +534,13 @@ def made_from(dxf):
     return None
 
 
-def names(folder, stem, key, real_size=True):
+def names(folder, stem, key, two=True):
     """Two free names for the results. The results of the same drawing are replaced; any other file stays, and the new one gets a number."""
     n = 1
     while True:
         base = stem if n == 1 else f"{stem} ({n})"
         both = folder / f"{base}.dxf", folder / f"{base}_1-1.dxf"
-        if all(not p.exists() or made_from(p) == key for p in both[:2 if real_size else 1]):
+        if all(not p.exists() or made_from(p) == key for p in both[:2 if two else 1]):
             return both
         n += 1
 
@@ -531,8 +562,8 @@ def put(src, dst):
 
 
 # ---------------------------------------------------------------- one drawing
-def convert(src, folder, real_size=True):
-    """Returns what was made and what to look at: files, made (what is in each: sheet, views, model), views, short (views drawn with a piece left out), aside (views beside the paper),
+def convert(src, folder, real_size="separate"):
+    """Returns what was made and what to look at: files, made (what is in them: sheet, views, model; two of them in one file when real_size is "same"), views, short (views drawn with a piece left out), aside (views beside the paper),
     homeless (views in no window), unread (objects that CADCraft could not read) and lost (kinds of objects left out, with how many)."""
     lost = Counter()
     if src.suffix.lower() not in (".dwg", ".dxf"):
@@ -566,16 +597,17 @@ def convert(src, folder, real_size=True):
             ents = sheet(doc, lay, own, lost, aside)
             if ents:
                 sheets.append(("", None, ents))
-            short += broken([v for v in lay.query("VIEWPORT") if v in own and scale(v) > 0], said(doc, lay))
+            mine = [v for v in lay.query("VIEWPORT") if v in own]
+            found = broken([v for v in mine if scale(v) > 0], said(doc, lay))
+            short += [v for v in mine if v in found or break_marks(doc, own[v])]
         # What is in the model of another program is the drawing itself; in Inventor's it is the views on top of each other
         model = [] if handles and sheets else [x for e in doc.modelspace() for x in flat(e, lost if not sheets else Counter())]
-        made, what = [Path(t, "sheet.dxf")], ["sheet" if sheets else "model"]
-        write(doc, beside(sheets or [("", None, model)], lost), made[0], lost, key, bool(handles))
-        if real_size and sheets and model and bbox.extents(model, fast=True).has_data:
-            made.append(Path(t, "model.dxf"))
+        first, second = beside(sheets or [("", None, model)], lost), []
+        made, what = [Path(t, "1.dxf")], ["sheet" if sheets else "model"]
+        if real_size != "none" and sheets and model and bbox.extents(model, fast=True).has_data:
             what.append("model")
-            write(doc, beside([("", None, model)], lost), made[1], lost, key, False)
-        if own and real_size:
+            second = beside([("", None, model)], lost)
+        if own and real_size != "none":
             groups = []
             for v, e in own.items():
                 label = name_of(doc, e) + (" - BROKEN VIEW, TOO SHORT" if v in short else "")
@@ -584,26 +616,31 @@ def convert(src, folder, real_size=True):
             size = [b.size for g in groups if g[2] and (b := bbox.extents(g[2], fast=True)).has_data]
             if size:
                 wide = max(max(s.x for s in size), math.sqrt(sum(s.x * s.y for s in size)) * 1.6)
-                made.append(Path(t, "views.dxf"))
                 what.append("views")
-                write(doc, beside(groups, lost, wide), made[1], lost, key, True)
+                second = beside(groups, lost, wide)
+        if second and real_size == "same":
+            first += to_the_right(first, second, what[1].upper() + " 1:1", lost)
+        write(doc, first, made[0], lost, key, bool(handles))
+        if second and real_size == "separate":
+            made.append(Path(t, "2.dxf"))
+            write(doc, second, made[1], lost, key, bool(handles))
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except OSError as e:
             raise Problem("folder", f"the folder cannot be made: {e.strerror or e}") from e
-        places = names(folder, src.stem, key, real_size)
+        places = names(folder, src.stem, key, real_size == "separate")
         for a, b in zip(made, places):
             put(a, b)
-        if real_size and len(made) == 1 and places[1].exists():   # from an earlier run, when the drawing still had more
+        if real_size == "separate" and len(made) == 1 and places[1].exists():   # from an earlier run, when the drawing still had more
             try:
                 places[1].unlink()
             except OSError:
                 pass
-    return {"files": [p.name for p, _ in zip(places, made)], "made": what, "views": len(own), "short": [name_of(doc, own[v]) for v in short if real_size], "aside": len(aside),
+    return {"files": [p.name for p, _ in zip(places, made)], "made": what, "views": len(own), "short": [name_of(doc, own[v]) for v in short if real_size != "none"], "aside": len(aside),
             "homeless": len(handles) - len(own), "unread": len(unread), "lost": {k: n for k, n in lost.items() if n and k not in HARMLESS}}
 
 
-def result(src, folder, real_size=True):
+def result(src, folder, real_size="separate"):
     """convert(), but never an exception: one bad drawing does not stop the others."""
     try:
         return {"ok": True, **convert(src, folder, real_size)}
@@ -616,7 +653,8 @@ def result(src, folder, real_size=True):
 def main():
     a = argparse.ArgumentParser(description="DWG (also from Inventor) to plain DXF")
     a.add_argument("--to", required=True, type=Path, help="the folder for the results")
-    a.add_argument("--no-1-1", dest="real_size", action="store_false", help="do not make <name>_1-1.dxf")
+    a.add_argument("--real-size", choices=("separate", "same", "none"), default="separate", help="the views or the model 1:1: in a file of their own (<name>_1-1.dxf), in the same file beside the sheet, or not at all")
+    a.add_argument("--no-1-1", dest="real_size", action="store_const", const="none", help="the same as --real-size none")
     a.add_argument("--json", action="store_true", help="one line of JSON for every drawing")
     a.add_argument("drawings", nargs="+", type=Path)
     o = a.parse_args()

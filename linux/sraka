@@ -1,6 +1,6 @@
 #!/bin/sh
 # sraka [drawings and folders ...]                     opens the window
-# sraka --to FOLDER [--no-1-1] [--json] drawing.dwg | folder ...  converts without a window, also on a server
+# sraka --to FOLDER [--real-size separate|same|none] [--json] drawing.dwg | folder ...  converts without a window, also on a server
 at=/opt/sraka
 for a in "$@"; do
   case "$a" in

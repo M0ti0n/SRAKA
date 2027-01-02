@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.3
+
+- the views or the model 1:1 can also lie in the same file, beside the sheet (`--real-size same` for the command); the box of 0.2.2 is now a choice of three
+- some Inventor drawings failed with "The converter stopped with an error": fixed
+- a view with a piece left out is now also recognized by its break marks; before, one without a fitting dimension was missed
+- the names of small views no longer run over each other
+
 ## 0.2.2
 
 - the second file, `name_1-1.dxf`, can be switched off: a box in the window, `--no-1-1` for the command

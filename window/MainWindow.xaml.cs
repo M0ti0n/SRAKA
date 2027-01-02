@@ -19,7 +19,7 @@ namespace Sraka
         readonly ObservableCollection<Drawing> drawings = new ObservableCollection<Drawing>();
         readonly Dictionary<string, Drawing> byPath = new Dictionary<string, Drawing>(StringComparer.OrdinalIgnoreCase);
         static readonly string Memory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SRAKA", "destination.txt");
-        static readonly string NoRealSize = Path.Combine(Path.GetDirectoryName(Memory), "no-1-1");      // is there when the 1:1 file is switched off
+        static readonly string RealSize = Path.Combine(Path.GetDirectoryName(Memory), "1-1.txt");      // separate, same or none
 
         CancellationTokenSource running;             // while it converts
         CancellationTokenSource search = new CancellationTokenSource();      // for the drawings in folders
@@ -32,9 +32,12 @@ namespace Sraka
             InitializeComponent();
             list.ItemsSource = drawings;
             target.Text = Remembered();
-            realSize.IsChecked = !File.Exists(NoRealSize);
-            realSize.Checked += (s, e) => Remember();         // and not Click, which a screen reader does not make
-            realSize.Unchecked += (s, e) => Remember();
+            string how = RememberedRealSize();
+            foreach (RadioButton b in new[] { separate, same, none })
+            {
+                b.IsChecked = b.Name == how;
+                b.Checked += (s, e) => Remember();         // and not Click, which a screen reader does not make
+            }
             target.TextChanged += (s, e) => { targetFrame.BorderBrush = Paint("#8A939E"); };
             PreviewDragEnter += OnOver;                  // before the box for the folder, which would refuse files
             PreviewDragOver += OnOver;
@@ -56,13 +59,22 @@ namespace Sraka
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SRAKA");
         }
 
+        static string RememberedRealSize()
+        {
+            try { string s = File.ReadAllText(RealSize).Trim(); if (s == "separate" || s == "same" || s == "none") return s; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            return File.Exists(Path.Combine(Path.GetDirectoryName(Memory), "no-1-1")) ? "none" : "separate";        // the file of 0.2.2
+        }
+
+        string HowRealSize() { return same.IsChecked == true ? "same" : none.IsChecked == true ? "none" : "separate"; }
+
         void Remember()
         {
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Memory));
                 File.WriteAllText(Memory, target.Text.Trim());
-                if (realSize.IsChecked == true) File.Delete(NoRealSize); else File.WriteAllText(NoRealSize, "");
+                File.WriteAllText(RealSize, HowRealSize());
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
@@ -212,6 +224,7 @@ namespace Sraka
             if (!Converter.Complete) { Say("The folder \"program\" is missing beside SRAKA. Unpack the whole ZIP first, then start SRAKA from the unpacked folder."); return; }
             Remember();
             running = new CancellationTokenSource();
+            string how = HowRealSize();
             done = 0;
             note = null;
             string problem = null;
@@ -224,7 +237,7 @@ namespace Sraka
                     list.ScrollIntoView(d);
                     Refresh();
                     IDictionary<string, object> r = null;
-                    try { r = await Converter.Convert(d.Path, folder, realSize.IsChecked == true, running.Token); }
+                    try { r = await Converter.Convert(d.Path, folder, how, running.Token); }
                     catch (Exception x) { problem = "The converter cannot be started: " + x.Message; }
                     if (r == null) { d.Set(State.Waiting); break; }      // stopped: it waits again
                     d.Set(r);
@@ -259,7 +272,7 @@ namespace Sraka
             clear.Visibility = any && !busy ? Visibility.Visible : Visibility.Hidden;
             target.IsReadOnly = busy;
             choose.IsEnabled = !busy;
-            realSize.IsEnabled = !busy;
+            separate.IsEnabled = same.IsEnabled = none.IsEnabled = !busy;
             stop.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             open.Visibility = !busy && any && waiting == 0 ? Visibility.Visible : Visibility.Collapsed;
             go.Visibility = !busy && open.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;

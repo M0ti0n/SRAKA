@@ -17,7 +17,7 @@ paid digital signature.
 **Ubuntu 24.04 or newer.** Install the `.deb`, then start SRAKA from the menu:
 
 ```
-sudo apt install ./sraka_0.2.2_amd64.deb
+sudo apt install ./sraka_0.2.3_amd64.deb
 ```
 
 Nothing else is needed: Python and [CADCraft](https://github.com/storytold/cadcraft), which opens the DWG, are inside.
@@ -34,7 +34,13 @@ Nothing else is needed: Python and [CADCraft](https://github.com/storytold/cadcr
 | from another program, with a sheet (layout) | the sheet as it looks on paper | the model in real size |
 | from another program, only in the model | the model in real size | |
 
-To get only the first file, switch off **Also make the 1:1 file**; SRAKA remembers it. A 1:1 file from an earlier run then stays as it was, so it may be out of date.
+Where the 1:1 part goes is your choice under **Views or model 1:1**, and SRAKA remembers it:
+
+- **Separate file:** in `name_1-1.dxf`, as in the table
+- **Same file, beside the sheet:** in `name.dxf`, to the right of the sheet, under the title `VIEWS 1:1` or `MODEL 1:1`. The sheet itself stays at paper scale: measure only in the 1:1 part.
+- **None:** only the sheet
+
+With the last two, a `name_1-1.dxf` from an earlier run stays as it was, so it may be out of date.
 Several sheets lie side by side. Your drawing is only read, never changed.
 
 | Status | Meaning |
@@ -49,13 +55,13 @@ On Linux it also works without a window, for example on a server:
 sraka --to /home/me/DXF /home/me/drawings
 ```
 
-Add `--no-1-1` to get only the first file.
+Add `--real-size same` to have all in one file, or `--real-size none` for only the sheet.
 
 ## Good to know
 
-- **Long parts from Inventor:** a view that is drawn with a piece left out is **too short** in `name_1-1.dxf`, and its name says `BROKEN VIEW, TOO SHORT`. Do not measure or cut by it.
-  SRAKA recognizes such a view by its dimensions, but **not always**, so always compare long parts with the drawing.
-- What is hidden in a drawing (layers that are off or frozen) stays hidden, except in drawings from Inventor. An external reference (xref) is left out, and the status says so.
+- **Long parts from Inventor:** a view that is drawn with a piece left out is **too short** in the 1:1 part, and its name says `BROKEN VIEW, TOO SHORT`. Do not measure or cut by it.
+  SRAKA recognizes such a view by its break marks and dimensions, but **not always**, so always compare long parts with the drawing.
+- What is hidden in a drawing (layers that are off or frozen) stays hidden, except in drawings from Inventor. An external reference (xref) is left out, and the status says so. Embedded pictures, such as a logo in the title block, are left out too.
 - The same drawing converted again replaces its old DXF. Any other file in the destination folder stays; the new one gets a number, `name (2).dxf`.
   To know them, SRAKA writes a property `SRAKA` with a code into its DXF; the path of the drawing cannot be read from it.
 
