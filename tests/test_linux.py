@@ -44,8 +44,13 @@ def press(widget, at):
 
 def of_sraka():
     """Processes of the converter that still run."""
-    r = subprocess.run(["ps", "-eo", "stat=,args="], capture_output=True, text=True).stdout.splitlines()
-    return [x for x in r if ("convert.py --json" in x or "cadcraft-cli" in x) and not x.startswith("Z")]
+    for _ in range(40):      # one that was just ended may still be writing for a moment
+        r = subprocess.run(["ps", "-eo", "stat=,args="], capture_output=True, text=True).stdout.splitlines()
+        left = [x for x in r if ("convert.py --json" in x or "cadcraft-cli" in x) and not x.startswith("Z")]
+        if not left:
+            break
+        time.sleep(0.05)
+    return left
 
 
 class Window(unittest.TestCase):
